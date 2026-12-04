@@ -110,7 +110,11 @@ export function customCalProfile(tempC, pressureBar) {
         name: 'Measure',
         phase: 'brew',
         valve: 0,
-        duration: 300,
+        // Firmware-enforced run cap: 45 s pre-capture + 75 s measurement + a
+        // little margin. Every normal stop comes from a browser timer; this
+        // bounds the pump if the browser/Wi-Fi drops mid-run, so it can't run to
+        // the 300 s brew-safety limit (≈1.4 L at an open group).
+        duration: 125,
         temperature: tempC,
         transition: { type: 'instant', duration: 0, adaptive: true },
         pump: { target: 'pressure', pressure: pressureBar, flow: 0 },

@@ -243,15 +243,23 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       return;
     }
 
-    // Factor method (duty-agnostic): capacity = scaleFlow × geo_model(P) / fl.
-    // At 100% duty fl == geo_model(P), so this reduces to scaleFlow; at the
-    // throttling cap it recovers the true capacity. Falls back to raw scale
-    // flow if coefficients can't be parsed (only differs when throttling).
+    // Factor method (duty-agnostic), corrected UPWARD only:
+    //   capacity = scaleFlow × max(1, geo_model(P) / fl)
+    // At a saturated 100%-duty point the firmware's flow estimate runs a touch
+    // ABOVE the model (measured 1–5%), so a plain ×model/fl would divide the
+    // true capacity (= scaleFlow) by ~1.01–1.03 and bias F1/F9 low. max(1, …)
+    // keeps saturated points at the raw scale flow and still corrects a
+    // throttled (capped) point, where fl < model. Falls back to raw scale flow
+    // if coefficients can't be parsed. dutyPct is logged so saturation is visible.
     const geoModel = makeGeoModel(currentCoeffs);
     let capacity = scaleFlow;
+    let dutyPct = null;
     if (geoModel && avgFl > 0) {
       const g = geoModel(avgPressure);
-      if (Number.isFinite(g) && g > 0) capacity = (scaleFlow * g) / avgFl;
+      if (Number.isFinite(g) && g > 0) {
+        dutyPct = (avgFl / g) * 100;
+        capacity = scaleFlow * Math.max(1, g / avgFl);
+      }
     }
 
     const point = { pressure: avgPressure, flow: capacity };
@@ -260,7 +268,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     const label = nextPoints.length === 1 ? t`low point` : t`high point`;
     const bar = avgPressure.toFixed(2);
     const flow = capacity.toFixed(3);
-    pushLog(t`Captured ${label}: ${bar} bar, ${flow} g/s.`, 'ok');
+    const duty = dutyPct === null ? '—' : `${dutyPct.toFixed(0)}%`;
+    pushLog(t`Captured ${label}: ${bar} bar, ${flow} g/s (${duty} duty).`, 'ok');
     if (avgPressure > CUSTOM_MAX_PRESSURE_BAR - 0.5) {
       pushLog(t`That point was near the ${CUSTOM_MAX_PRESSURE_BAR}-bar ceiling — the pump was throttling, so it's less reliable. Open the restriction a little for a cleaner reading.`, 'warn');
     }
