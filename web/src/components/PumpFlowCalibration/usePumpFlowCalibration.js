@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hoo
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
 import { analyze, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import { activeWarnings, parseWarningStates } from '../../utils/warnings.js';
-import { fetchAndParseShot, fetchShotIndex, postCoefficients } from './api.js';
+import { fetchAndParseShot, fetchShotIndex, getSettings, postCoefficients, postSettings } from './api.js';
 import {
   MODE_BREW,
   PHASE,
@@ -52,6 +52,9 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
   const savedWakeRef = useRef(null);
   // Survives Retry, where the selected profile is already the calibration profile.
   const restoreProfileRef = useRef(null);
+  // Snapshot of the pressure-offset settings, saved just before we force the
+  // offset off for the run and restored in `finally`. Null until disabled.
+  const savedOffsetRef = useRef(null);
   // Prevents start() from running concurrently with itself: the Retry button
   // on the ERROR screen (or any other re-entry path) must not be allowed to
   // kick off a second run while the previous one's `finally` cleanup is still
@@ -178,6 +181,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     setLogs([]);
     setResults(null);
     setSaved(false);
+    savedOffsetRef.current = null;
     setPhase(PHASE.RUNNING);
 
     // Snapshot the profile that was active before we hijack it for calibration,
@@ -192,6 +196,21 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       // Validate the existing coefficients first so a malformed value can't
       // waste a full calibration shot (water + scale + portafilter).
       const [c1, c9] = parseCoeffs(currentCoeffs);
+
+      // Calibration must run with the pressure offset OFF. With it on, the
+      // firmware commands and logs pressure in the puck frame (target + offset)
+      // instead of the system frame the flow model is defined in; and with the
+      // flow-derived offset the correction would be circular, since the offset
+      // is computed from the pump-flow estimate being calibrated. Snapshot the
+      // current offset, force it off, and restore it in `finally`. "Off" is off
+      // whether it was a constant or a flow-derived offset.
+      pushLog(t`Disabling pressure offset for the run...`);
+      const liveSettings = await getSettings();
+      savedOffsetRef.current = {
+        pressureOffset: liveSettings.pressureOffset,
+        pressureOffsetFlowDerived: liveSettings.pressureOffsetFlowDerived,
+      };
+      await postSettings({ pressureOffset: '0', pressureOffsetFlowDerived: 'false' });
 
       pushLog(t`Saving calibration profile...`);
       await apiService.request({ tp: 'req:profiles:save', profile: CALIBRATION_PROFILE });
@@ -244,6 +263,23 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       pushLog(t`Error: ${message}`, 'err');
       setPhase(PHASE.ERROR);
     } finally {
+      // Restore the pressure offset first — it's the setting most likely to
+      // surprise the user if left off. No-op if we never got as far as
+      // disabling it.
+      if (savedOffsetRef.current) {
+        try {
+          pushLog(t`Restoring pressure offset...`);
+          const updated = await postSettings({
+            pressureOffset: String(savedOffsetRef.current.pressureOffset),
+            pressureOffsetFlowDerived: String(savedOffsetRef.current.pressureOffsetFlowDerived),
+          });
+          updateSettingsCache(updated);
+        } catch (e) {
+          const message = e.message;
+          pushLog(t`Could not restore pressure offset — check it in Settings: ${message}`, 'warn');
+        }
+        savedOffsetRef.current = null;
+      }
       // Best-effort cleanup: put the user back on their previous profile and
       // remove the calibration profile from the machine. Failures here are
       // surfaced as warnings — they don't undo a successful calibration.

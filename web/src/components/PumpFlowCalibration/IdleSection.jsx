@@ -23,6 +23,12 @@ export default function IdleSection({ currentCoeffs }) {
         </strong>{' '}
         <span className='font-mono'>{currentCoeffs || '—'}</span>
       </div>
+      <p className='text-base-content/60 text-xs'>
+        <Trans>
+          Your pressure offset is turned off automatically for the calibration run and restored
+          when it finishes.
+        </Trans>
+      </p>
     </div>
   );
 }
