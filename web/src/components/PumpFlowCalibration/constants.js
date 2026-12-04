@@ -39,3 +39,7 @@ export const CUSTOM_TEMP_TOLERANCE_C = 2; // "at temperature" band
 export const CUSTOM_TEMP_STABLE_MS = 10 * 1000; // must hold within band this long after heating up
 export const CUSTOM_TEMP_WATCH_MS = 500; // temperature poll interval while heating
 export const CUSTOM_WAND_HOT_WARN_C = 93; // suggest running water to cool below the steam-flash point
+// Hard refusal: above this, water flashes to steam on the way out (e.g. right
+// after steaming), so the scale reads low and the capacity comes out low. Block
+// Start pump until it cools.
+export const CUSTOM_MAX_TEMP_C = 95;

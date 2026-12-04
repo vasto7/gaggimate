@@ -14,6 +14,7 @@ import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID } from './profile.js';
 import {
   CUSTOM_DEFAULT_TEMP_C,
   CUSTOM_MAX_PRESSURE_BAR,
+  CUSTOM_MAX_TEMP_C,
   CUSTOM_MEASURE_CAP_MS,
   CUSTOM_MEASURE_GRAMS,
   CUSTOM_PRECAPTURE_MS,
@@ -202,6 +203,14 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
 
   const startPump = useCallback(() => {
     if (!apiService || step !== STEP.READY) return;
+    // Refuse if the boiler is too hot (e.g. just after steaming): the water would
+    // flash to steam on the way out, the scale would read low, and F1/F9 low.
+    const cur = machine.value?.status?.currentTemperature ?? 0;
+    if (cur > CUSTOM_MAX_TEMP_C) {
+      const temp = Math.round(cur);
+      pushLog(t`Too hot to measure (${temp} °C). Run some water or wait until it's below ${CUSTOM_MAX_TEMP_C} °C, then Start pump.`, 'warn');
+      return;
+    }
     const label = pointIndex === 0 ? t`low point` : t`high point`;
     pushLog(t`Running the pump for the ${label}. Set your pressure, then Start measurement.`);
     apiService.send({ tp: 'req:process:activate', ignoreWarnings: true });

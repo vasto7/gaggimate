@@ -5,7 +5,7 @@ import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
-import { CUSTOM_MEASURE_GRAMS, CUSTOM_WAND_HOT_WARN_C } from './constants.js';
+import { CUSTOM_MAX_TEMP_C, CUSTOM_MEASURE_GRAMS, CUSTOM_WAND_HOT_WARN_C } from './constants.js';
 
 function fmt(v, digits) {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
@@ -122,6 +122,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
   const pct = Math.min(100, Math.round((grams / CUSTOM_MEASURE_GRAMS) * 100));
   const targetTemp = temps[pointIndex];
   const curTemp = machine.value?.status?.currentTemperature;
+  const tooHot = typeof curTemp === 'number' && curTemp > CUSTOM_MAX_TEMP_C;
 
   return (
     <div>
@@ -171,7 +172,16 @@ export default function CustomSection({ custom, currentCoeffs }) {
                   <Trans>Fit your restriction (basket or wand), then press Start pump.</Trans>
                 )}
               </p>
-              <HotHint />
+              {tooHot ? (
+                <p className='text-error mt-1 text-xs'>
+                  <Trans>
+                    Too hot to measure ({fmt(curTemp, 0)} °C). Run some water or wait until it's
+                    below {CUSTOM_MAX_TEMP_C} °C.
+                  </Trans>
+                </p>
+              ) : (
+                <HotHint />
+              )}
             </>
           )}
 
@@ -254,7 +264,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
             <SecondaryButton onClick={custom.cancel}>
               <Trans>Cancel</Trans>
             </SecondaryButton>
-            <PrimaryButton onClick={custom.startPump} disabled={!connected}>
+            <PrimaryButton onClick={custom.startPump} disabled={!connected || tooHot}>
               <Trans>Start pump</Trans>
             </PrimaryButton>
           </>
