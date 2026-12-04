@@ -54,6 +54,42 @@ export function analyze(samples, targetPressure) {
   return { volume, time, actualFlow, estimatedFlow, factor };
 }
 
+// "Custom pressures" mode: fit the linear pump-capacity model
+// (flow = slope*P + intercept) through two measured 100%-duty points and
+// extrapolate to F1 (1 bar) and F9 (9 bar). At 100% duty the measured scale
+// flow IS the pump's capacity at that system pressure, so there is no factor
+// to apply — unlike the guided 1/9 bar mode. Pressures must be in the system
+// frame (the run disables the offset so logged/live pressure already is).
+export function fitTwoPointCoeffs(pLow, fLow, pHigh, fHigh) {
+  for (const [label, v] of [
+    ['pLow', pLow],
+    ['fLow', fLow],
+    ['pHigh', pHigh],
+    ['fHigh', fHigh],
+  ]) {
+    if (!Number.isFinite(v)) throw new TypeError(t`Non-numeric calibration value (${label}).`);
+  }
+  if (fLow <= 0 || fHigh <= 0) {
+    throw new Error(t`Measured flow must be positive at both points.`);
+  }
+  if (Math.abs(pHigh - pLow) < 1) {
+    const span = Math.abs(pHigh - pLow).toFixed(2);
+    throw new Error(
+      t`The two pressures are only ${span} bar apart. Pick points at least ~1 bar apart (wider is better).`,
+    );
+  }
+  const slope = (fHigh - fLow) / (pHigh - pLow);
+  if (slope >= 0) {
+    throw new Error(
+      t`Pump flow should fall as pressure rises, but the higher-pressure point measured a higher flow. Re-check the two captures.`,
+    );
+  }
+  const intercept = fLow - slope * pLow;
+  const F1 = slope * 1 + intercept;
+  const F9 = slope * 9 + intercept;
+  return { F1, F9, slope, intercept, newCoeffs: `${F1.toFixed(3)},${F9.toFixed(3)}` };
+}
+
 export function parseCoeffs(raw) {
   const [c1, c9] = (raw || '').split(',').map(Number.parseFloat);
   if (!Number.isFinite(c1) || !Number.isFinite(c9)) {
