@@ -4,6 +4,13 @@ import { analyze, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import { activeWarnings, parseWarningStates } from '../../utils/warnings.js';
 import { fetchAndParseShot, fetchShotIndex, getSettings, postCoefficients, postSettings } from './api.js';
 import {
+  clearBackup,
+  offsetOffFields,
+  offsetRestoreFields,
+  saveBackup,
+  snapshotOffset,
+} from './offsetBackup.js';
+import {
   MODE_BREW,
   PHASE,
   POST_MODE_SETTLE_MS,
@@ -206,11 +213,10 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       // whether it was a constant or a flow-derived offset.
       pushLog(t`Disabling pressure offset for the run...`);
       const liveSettings = await getSettings();
-      savedOffsetRef.current = {
-        pressureOffset: liveSettings.pressureOffset,
-        pressureOffsetFlowDerived: liveSettings.pressureOffsetFlowDerived,
-      };
-      await postSettings({ pressureOffset: '0', pressureOffsetFlowDerived: 'false' });
+      const snap = snapshotOffset(liveSettings);
+      saveBackup(snap); // survives a tab close / sleep mid-run; restored on reopen
+      savedOffsetRef.current = snap;
+      await postSettings(offsetOffFields(snap));
 
       pushLog(t`Saving calibration profile...`);
       await apiService.request({ tp: 'req:profiles:save', profile: CALIBRATION_PROFILE });
@@ -269,11 +275,9 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       if (savedOffsetRef.current) {
         try {
           pushLog(t`Restoring pressure offset...`);
-          const updated = await postSettings({
-            pressureOffset: String(savedOffsetRef.current.pressureOffset),
-            pressureOffsetFlowDerived: String(savedOffsetRef.current.pressureOffsetFlowDerived),
-          });
+          const updated = await postSettings(offsetRestoreFields(savedOffsetRef.current));
           updateSettingsCache(updated);
+          clearBackup();
         } catch (e) {
           const message = e.message;
           pushLog(t`Could not restore pressure offset — check it in Settings: ${message}`, 'warn');

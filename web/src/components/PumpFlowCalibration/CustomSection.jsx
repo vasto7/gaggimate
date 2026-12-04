@@ -5,37 +5,40 @@ import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
-import { CUSTOM_MEASURE_GRAMS } from './constants.js';
+import { CUSTOM_MEASURE_GRAMS, CUSTOM_WAND_HOT_WARN_C } from './constants.js';
 
 function fmt(v, digits) {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
 }
 
-// Live system pressure / estimated flow / scale weight, read from the status
-// signal (re-renders as telemetry arrives). Pressure is the system frame here
-// because the run disables the offset.
+// Live system pressure / estimated flow / scale weight / temperature from the
+// status signal (re-renders as telemetry arrives). Pressure is the system frame
+// because the run disables the offset; temperatures are already offset-corrected.
+function Cell({ value, children }) {
+  return (
+    <div>
+      <div className='font-mono text-xl'>{value}</div>
+      <div className='text-base-content/60 text-xs'>{children}</div>
+    </div>
+  );
+}
+
 function LiveReadout() {
   const s = machine.value?.status || {};
   return (
-    <div className='bg-base-200 my-3 grid grid-cols-3 gap-2 rounded-md p-3 text-center'>
-      <div>
-        <div className='font-mono text-xl'>{fmt(s.currentPressure, 1)}</div>
-        <div className='text-base-content/60 text-xs'>
-          <Trans>bar (system)</Trans>
-        </div>
-      </div>
-      <div>
-        <div className='font-mono text-xl'>{fmt(s.currentFlow, 2)}</div>
-        <div className='text-base-content/60 text-xs'>
-          <Trans>g/s (est.)</Trans>
-        </div>
-      </div>
-      <div>
-        <div className='font-mono text-xl'>{fmt(s.currentWeight, 1)}</div>
-        <div className='text-base-content/60 text-xs'>
-          <Trans>g (scale)</Trans>
-        </div>
-      </div>
+    <div className='bg-base-200 my-3 grid grid-cols-4 gap-2 rounded-md p-3 text-center'>
+      <Cell value={fmt(s.currentPressure, 1)}>
+        <Trans>bar (system)</Trans>
+      </Cell>
+      <Cell value={fmt(s.currentFlow, 2)}>
+        <Trans>g/s (est.)</Trans>
+      </Cell>
+      <Cell value={fmt(s.currentWeight, 1)}>
+        <Trans>g (scale)</Trans>
+      </Cell>
+      <Cell value={fmt(s.currentTemperature, 0)}>
+        <Trans>°C</Trans>
+      </Cell>
     </div>
   );
 }
@@ -46,14 +49,15 @@ function Explanation() {
       <p>
         <Trans>
           Custom pressures calibrates at two pressures you pick, instead of 1 and 9 bar. The pump
-          runs at full power, and the pressure comes from however you choose to restrict the flow.
+          runs under pressure control at a safe ceiling, and the restriction you fit sets where it
+          sits below that.
         </Trans>
       </p>
       <p>
         <Trans>
           <strong>Low point</strong> — with an empty group head (empty or naked portafilter), press
-          Start pump and watch the pressure settle. When it is steady, press Start measurement; it
-          records until about {CUSTOM_MEASURE_GRAMS} g reaches the scale, then stops the pump.
+          Start pump and let the pressure settle, then press Start measurement; it records until
+          about {CUSTOM_MEASURE_GRAMS} g reaches the scale.
         </Trans>
       </p>
       <p>
@@ -69,6 +73,41 @@ function Explanation() {
   );
 }
 
+function TempFields({ temps, setPointTemp, disabled }) {
+  return (
+    <div className='my-3 flex flex-wrap gap-4'>
+      {[0, 1].map(i => (
+        <label key={i} className='flex items-center gap-2 text-sm'>
+          <span>{i === 0 ? <Trans>Low-point temp</Trans> : <Trans>High-point temp</Trans>}</span>
+          <input
+            type='number'
+            className='input input-bordered input-sm w-20'
+            value={temps[i]}
+            disabled={disabled}
+            min='20'
+            max='96'
+            onChange={e => setPointTemp(i, Number(e.target.value))}
+          />
+          <span className='text-base-content/60'>°C</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function HotHint() {
+  const cur = machine.value?.status?.currentTemperature ?? 0;
+  if (cur <= CUSTOM_WAND_HOT_WARN_C) return null;
+  return (
+    <p className='text-warning mt-1 text-xs'>
+      <Trans>
+        The machine is hot. If you're measuring through the steam wand, run some water to cool it
+        below ~{CUSTOM_WAND_HOT_WARN_C} °C so it doesn't flash to steam.
+      </Trans>
+    </p>
+  );
+}
+
 function PointBadge({ pointIndex }) {
   return (
     <div className='text-sm font-semibold'>
@@ -78,26 +117,62 @@ function PointBadge({ pointIndex }) {
 }
 
 export default function CustomSection({ custom, currentCoeffs }) {
-  const { step, pointIndex, points, grams, results, logs, saving, saved } = custom;
+  const { step, pointIndex, temps, grams, results, logs, saving, saved } = custom;
   const connected = machine.value?.connected;
   const pct = Math.min(100, Math.round((grams / CUSTOM_MEASURE_GRAMS) * 100));
+  const targetTemp = temps[pointIndex];
+  const curTemp = machine.value?.status?.currentTemperature;
 
   return (
     <div>
-      {step === STEP.READY && points.length === 0 && <Explanation />}
+      {step === STEP.IDLE && (
+        <>
+          <Explanation />
+          <div className='bg-base-200 rounded-md p-3 text-sm'>
+            <strong>
+              <Trans>Current coefficients:</Trans>
+            </strong>{' '}
+            <span className='font-mono'>{currentCoeffs || '—'}</span>
+          </div>
+          <TempFields temps={temps} setPointTemp={custom.setPointTemp} disabled={false} />
+          <p className='text-base-content/60 text-xs'>
+            <Trans>
+              25 °C means "don't actively heat" — the machine runs at whatever it's warmed to. Raise
+              a point to have the heater hold that temperature; keep it under ~95 °C on the wand.
+            </Trans>
+          </p>
+        </>
+      )}
+
+      {step === STEP.HEATING && (
+        <div className='border-base-300 rounded-md border p-3'>
+          <PointBadge pointIndex={pointIndex} />
+          <LiveReadout />
+          <p className='text-base-content/70 text-sm'>
+            <Trans>
+              Heating to {targetTemp} °C (now {fmt(curTemp, 0)} °C)… Start pump unlocks once it's
+              there.
+            </Trans>
+          </p>
+          <HotHint />
+        </div>
+      )}
 
       {(step === STEP.READY || step === STEP.PUMPING || step === STEP.MEASURING) && (
         <div className='border-base-300 rounded-md border p-3'>
           <PointBadge pointIndex={pointIndex} />
 
           {step === STEP.READY && (
-            <p className='text-base-content/70 mt-1 text-sm'>
-              {pointIndex === 0 ? (
-                <Trans>Fit an empty group head, then press Start pump.</Trans>
-              ) : (
-                <Trans>Fit your restriction (basket or wand), then press Start pump.</Trans>
-              )}
-            </p>
+            <>
+              <p className='text-base-content/70 mt-1 text-sm'>
+                {pointIndex === 0 ? (
+                  <Trans>Fit an empty group head, then press Start pump.</Trans>
+                ) : (
+                  <Trans>Fit your restriction (basket or wand), then press Start pump.</Trans>
+                )}
+              </p>
+              <HotHint />
+            </>
           )}
 
           {(step === STEP.PUMPING || step === STEP.MEASURING) && <LiveReadout />}
@@ -158,6 +233,22 @@ export default function CustomSection({ custom, currentCoeffs }) {
       {logs.length > 0 && <LogPanel logs={logs} />}
 
       <div className='mt-5 flex justify-end gap-3'>
+        {step === STEP.IDLE && (
+          <PrimaryButton onClick={custom.begin} disabled={!connected}>
+            <Trans>Begin</Trans>
+          </PrimaryButton>
+        )}
+        {step === STEP.HEATING && (
+          <>
+            <SecondaryButton onClick={custom.cancel}>
+              <Trans>Cancel</Trans>
+            </SecondaryButton>
+            <PrimaryButton disabled>
+              <FontAwesomeIcon icon={faSpinner} spin />
+              <Trans>Heating…</Trans>
+            </PrimaryButton>
+          </>
+        )}
         {step === STEP.READY && (
           <>
             <SecondaryButton onClick={custom.cancel}>
@@ -201,14 +292,9 @@ export default function CustomSection({ custom, currentCoeffs }) {
           </PrimaryButton>
         )}
         {step === STEP.ERROR && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Back</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={custom.startPump}>
-              <Trans>Retry</Trans>
-            </PrimaryButton>
-          </>
+          <PrimaryButton onClick={custom.cancel}>
+            <Trans>Back</Trans>
+          </PrimaryButton>
         )}
       </div>
     </div>

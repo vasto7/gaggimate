@@ -8,6 +8,7 @@ import Footer from './Footer.jsx';
 import ResultsPanel from './ResultsPanel.jsx';
 import ModeSelector, { CAL_MODE } from './ModeSelector.jsx';
 import CustomSection from './CustomSection.jsx';
+import OffsetRestoreBanner from './OffsetRestoreBanner.jsx';
 import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
 import { STEP, useCustomCalibration } from './useCustomCalibration.js';
 
@@ -16,15 +17,17 @@ const connected = computed(() => machine.value.connected);
 export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
   const [mode, setMode] = useState(CAL_MODE.GUIDED);
 
-  // Both hooks are instantiated every render (hook rules); only the selected
-  // one is ever driven. The unselected one sits idle and does nothing.
+  // Both hooks are instantiated every render (hook rules); only the selected one
+  // is ever driven. The unselected one sits idle and does nothing.
   const guided = usePumpFlowCalibration({ currentCoeffs, onApplied });
-  const custom = useCustomCalibration({ onApplied });
+  const custom = useCustomCalibration({ currentCoeffs, onApplied });
 
-  const selectorDisabled = guided.phase !== PHASE.IDLE || custom.step !== STEP.READY;
+  // Lock the method switch once either flow has started, so it can't change mid-run.
+  const selectorDisabled = guided.phase !== PHASE.IDLE || custom.step !== STEP.IDLE;
 
   return (
     <div className='p-4'>
+      <OffsetRestoreBanner />
       <ModeSelector mode={mode} setMode={setMode} disabled={selectorDisabled} />
 
       {mode === CAL_MODE.GUIDED ? (
