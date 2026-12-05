@@ -20,14 +20,18 @@ export const SLOG_FETCH_DELAY_MS = 1000;
 
 // "Custom pressures" mode (Mode 2): the user captures two points by hand while
 // the pump runs under pressure control at a safe ceiling.
-export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // pump auto-stops if no capture is started
-export const CUSTOM_MEASURE_GRAMS = 50; // target grams collected per measurement
-export const CUSTOM_MEASURE_CAP_MS = 75 * 1000; // hard cap on a single measurement window
-export const CUSTOM_SAMPLE_INTERVAL_MS = 200; // how often we sample live weight/pressure
-// Safety ceiling: the profile runs under pressure control at this target, so the
-// firmware caps system pressure here (sensor is rated 16 bar) even if the browser
-// drops. Below it the restriction keeps the pump saturated at 100% duty for the
-// measurement. A per-machine/settable max is a future enhancement.
+export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // live-grams poll also auto-stops after this if no flow
+export const CUSTOM_MEASURE_GRAMS = 50; // grams in the measurement window (the last N g before pump stop)
+export const CUSTOM_SETTLE_GRAMS = 15; // collect this much PAST the target before auto-stopping, so the
+// window (the last CUSTOM_MEASURE_GRAMS) sits past the initial ramp while the user settles pressure
+export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety: stop and capture whatever's collected by now
+export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
+export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence
+export const CUSTOM_SPLIT_HALF_TOL = 0.03; // first/second-half flow must agree within this fraction
+export const CUSTOM_PRESSURE_TREND_TOL = 0.2; // max pressure drift (bar) across the window
+// Fallback pressure-control ceiling when the machine has no stored pumpCalMaxPressure (the default
+// is 15 bar; the setting is user-editable). The run holds the pump against this ceiling; below it
+// the restriction the user fits keeps the pump saturated at 100% duty for the measurement.
 export const CUSTOM_MAX_PRESSURE_BAR = 15;
 // Default per-point measurement temperature. 25 C matches the guided mode and
 // means "don't actively heat" — the machine runs at whatever it is soaked to.

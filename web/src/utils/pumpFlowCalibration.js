@@ -97,3 +97,122 @@ export function parseCoeffs(raw) {
   }
   return [c1, c9];
 }
+
+// Analyze a Custom-pressures measurement from a parsed shot log. The run is a brew, so the
+// firmware logs weight (v), pressure (cp) and its flow estimate (fl) every ~250 ms with real
+// timestamps. We take the last `targetGrams` of weight before the pump stopped and:
+//   - fit flow as the least-squares slope of weight vs time across EVERY sample in that window
+//     (not an endpoint difference), using each sample's actual logged time;
+//   - average pressure and the flow estimate over the same samples;
+//   - apply the duty safety net capacity = scaleFlow * max(1, geo(P)/fl) (1 at a saturated point);
+//   - check the scale stayed connected for every sample, and report steadiness.
+// Pump stop is where post-shot (extended) recording begins. Throws on hard failures (scale
+// dropout, no weight, un-fittable window); returns `steady`/`lowSample` flags for soft ones.
+export function analyzeCustomWindow(
+  samples,
+  { targetGrams, geoModel, minGrams = 40, splitHalfTol = 0.03, pressureTrendTol = 0.2 } = {},
+) {
+  if (!Array.isArray(samples) || samples.length < 2) {
+    throw new Error(t`The shot log has too few samples to measure.`);
+  }
+  // Pump stop = first sample where extended (post-shot) recording begins. After it the weight
+  // keeps creeping up from drips, which is not pump flow, so it must be excluded.
+  let stopIdx = samples.findIndex(s => s.systemInfo?.extendedRecording);
+  if (stopIdx === -1) stopIdx = samples.length;
+  const pumping = samples.slice(0, stopIdx);
+  if (pumping.length < 2) throw new Error(t`The pump run was too short to measure.`);
+
+  const endWeight = pumping[pumping.length - 1].v;
+  let startIdx = pumping.findIndex(s => s.v >= endWeight - targetGrams);
+  if (startIdx < 0) startIdx = 0; // collected less than targetGrams — use the whole run
+  const win = pumping.slice(startIdx);
+  if (win.length < 2) throw new Error(t`Measurement window too short — let more water through before stopping.`);
+
+  // The scale must have been connected for the whole window; a mid-run dropout freezes the weight
+  // and would otherwise read as a plausible (but wrong) low flow.
+  if (!win.every(s => s.systemInfo?.activeScaleConnected)) {
+    throw new Error(t`The scale disconnected during the measurement — reconnect it and redo this point.`);
+  }
+
+  const t0 = win[0].t;
+  const grams = win[win.length - 1].v - win[0].v;
+  const seconds = (win[win.length - 1].t - win[0].t) / 1000;
+  if (!(grams > 0) || !(seconds > 0)) {
+    throw new Error(t`The scale saw no weight increase in the window — is a scale under the outlet?`);
+  }
+
+  // Least-squares slope of weight vs time over the window (seconds vs grams).
+  const n = win.length;
+  let sx = 0,
+    sy = 0,
+    sxx = 0,
+    sxy = 0,
+    qxy = 0,
+    qy = 0;
+  for (const s of win) {
+    const x = (s.t - t0) / 1000;
+    sx += x;
+    sy += s.v;
+    sxx += x * x;
+    sxy += x * s.v;
+    qxy += x * s.cp;
+    qy += s.cp;
+  }
+  const denom = n * sxx - sx * sx;
+  if (!(denom > 0)) throw new Error(t`Could not fit the measurement window.`);
+  const scaleFlow = (n * sxy - sx * sy) / denom;
+  if (!(scaleFlow > 0)) throw new Error(t`Measured flow was not positive — redo this point.`);
+
+  const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const avgPressure = avg(win.map(s => s.cp));
+  const avgFl = avg(win.map(s => s.fl));
+  // On-screen (offset-corrected) temperature averaged over the window — stored as a record only.
+  const ctVals = win.map(s => s.ct).filter(v => Number.isFinite(v));
+  const temperature = ctVals.length ? ctVals.reduce((a, b) => a + b, 0) / ctVals.length : null;
+
+  // Steadiness: compare flow in the first vs second half of the window (integrated weight smooths
+  // the pump's pulsing, so a steady point is near-linear), and reject a real pressure trend.
+  const mid = Math.floor(win.length / 2);
+  const halfFlow = h => {
+    const a = h[0];
+    const b = h[h.length - 1];
+    const dt = (b.t - a.t) / 1000;
+    return dt > 0 ? (b.v - a.v) / dt : NaN;
+  };
+  const fa = halfFlow(win.slice(0, mid + 1));
+  const fb = halfFlow(win.slice(mid));
+  const splitHalfDelta =
+    Number.isFinite(fa) && Number.isFinite(fb) && scaleFlow > 0 ? Math.abs(fa - fb) / scaleFlow : Infinity;
+  const pressureSlope = (n * qxy - sx * qy) / denom; // bar/s
+  const pressureDrift = Math.abs(pressureSlope * seconds);
+  const lowSample = grams < minGrams;
+  const steady = splitHalfDelta <= splitHalfTol && pressureDrift <= pressureTrendTol && !lowSample;
+
+  // Factor safety net: at a saturated (100%-duty) point the firmware's flow estimate tracks the old
+  // model, so geo/fl ≈ 1 and capacity = raw scale flow; a throttled point (fl < model) corrects up.
+  let capacity = scaleFlow;
+  let dutyRatio = null; // fl / geo — ~1 when saturated, <1 when throttled
+  if (geoModel) {
+    const g = geoModel(avgPressure);
+    if (Number.isFinite(g) && g > 0 && avgFl > 0) {
+      dutyRatio = avgFl / g;
+      capacity = scaleFlow * Math.max(1, g / avgFl);
+    }
+  }
+
+  return {
+    pressure: avgPressure,
+    flow: capacity,
+    temperature,
+    scaleFlow,
+    avgFl,
+    dutyRatio,
+    grams,
+    seconds,
+    sampleCount: win.length,
+    steady,
+    lowSample,
+    splitHalfDelta,
+    pressureDrift,
+  };
+}

@@ -8,7 +8,6 @@ import Footer from './Footer.jsx';
 import ResultsPanel from './ResultsPanel.jsx';
 import ModeSelector, { CAL_MODE } from './ModeSelector.jsx';
 import CustomSection from './CustomSection.jsx';
-import OffsetRestoreBanner from './OffsetRestoreBanner.jsx';
 import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
 import { STEP, useCustomCalibration } from './useCustomCalibration.js';
 
@@ -27,7 +26,6 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
 
   return (
     <div className='p-4'>
-      <OffsetRestoreBanner />
       <ModeSelector mode={mode} setMode={setMode} disabled={selectorDisabled} />
 
       {mode === CAL_MODE.GUIDED ? (

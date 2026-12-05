@@ -15,6 +15,10 @@ msgstr "-- Inkompatibel --"
 msgid "(exact)"
 msgstr "(exakt)"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "(kept)"
+msgstr ""
+
 #: src/pages/ShotHistory/index.jsx
 msgid "(Page {currentPage} of {totalPages})"
 msgstr "(Seite {currentPage} von {totalPages})"
@@ -136,6 +140,10 @@ msgstr "{totalFilteredItems} von {historyCount} Shots"
 msgid "* Restart required for Wi-Fi, Timezone, or Plugin changes."
 msgstr "* Neustart erforderlich bei Änderungen an Wi-Fi, Zeitzone oder Plugins."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "°C"
+msgstr ""
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "+{moreErrorCount} more"
 msgstr "+{moreErrorCount} weitere"
@@ -148,9 +156,22 @@ msgstr "+{moreWarningCount} weitere"
 msgid "<0>Brewing:</0> recipes with GbS turned on report each grind here; pressing the rotary knob afterwards starts the shot."
 msgstr "<0>Bezug:</0> Rezepte mit aktiviertem GbS melden hier jeden Mahlvorgang; ein anschließender Druck auf den Drehknopf startet den Shot."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same."
+msgstr ""
+
+#. placeholder {0}: CUSTOM_MEASURE_GRAMS + CUSTOM_SETTLE_GRAMS
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "<0>Low point</0> — with an empty group head (empty or naked portafilter), press Start pump, set the pressure, and let it collect; it auto-captures after about {0} g, or press Stop & capture once it's steady."
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "<0>Pairing:</0> GaggiMate shows up to the grinder as a Xenia machine. Under Settings → Connectivity → Machine To Machine, turn on Enable Xenia, then type the address above into Configuration. Automatic discovery does not see GaggiMate."
 msgstr "<0>Kopplung:</0> GaggiMate erscheint für die Mühle als Xenia-Maschine. Aktiviere unter Settings → Connectivity → Machine To Machine die Option Enable Xenia und gib dann die obige Adresse unter Configuration ein. Die automatische Erkennung findet GaggiMate nicht."
+
+#: src/components/PumpFlowCalibration/ModeSelector.jsx
+msgid "1 & 9 bar (guided)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
@@ -163,6 +184,10 @@ msgstr "Der Durchfluss bei 100 % Pumpe muss höher sein als bei Punkt 2."
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "100% pump pressure must be higher than point 2."
 msgstr "Der Druck bei 100 % Pumpe muss höher sein als bei Punkt 2."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "25 °C means \"don't actively heat\" — the machine runs at whatever it's warmed to. Raise a point to have the heater hold that temperature; keep it under ~95 °C on the wand."
+msgstr ""
 
 #: src/app/appSettings.js
 msgid "A brew started on the machine."
@@ -359,13 +384,25 @@ msgstr "Analyse abgeschlossen."
 msgid "Analysis Table"
 msgstr "Analysetabelle"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Analyzing run #{shotId}..."
+msgstr ""
+
 #: src/pages/Statistics/components/statisticsView/StatisticsView.jsx
 msgid "Analyzing shot {progressCurrent} of {progressTotal}..."
 msgstr "Analysiere Shot {progressCurrent} von {progressTotal}..."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Analyzing the run…"
+msgstr ""
+
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Analyzing..."
 msgstr "Analysiere..."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Analyzing…"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "Animation frames are not supported in this environment."
@@ -399,6 +436,11 @@ msgstr "Möchtest du „{itemName}“ wirklich löschen?"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "At how many bars should the pump assist stop. This makes it so the pump will only run when steam is flowing."
 msgstr "Bei wie viel bar die Pumpenunterstützung stoppen soll. Dadurch läuft die Pumpe nur, wenn Dampf strömt."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "At least one point must be measured."
+msgstr ""
 
 #: src/services/VisualizerService.js
 msgid "Authentication failed - please check your username and password"
@@ -563,6 +605,7 @@ msgid "Avg. Weight Flow"
 msgstr "Ø Gewichtsfluss"
 
 #: src/app/MachineSetup.jsx
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
@@ -598,6 +641,10 @@ msgstr "Balance/Geschmack"
 msgid "Balanced"
 msgstr "Ausgewogen"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "bar (system)"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/utils/constants.js
 msgid "Basic Metrics"
 msgstr "Grundlegende Metriken"
@@ -617,6 +664,10 @@ msgstr "Bohnen"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Before measuring, untick Vary offset with flow, set Pressure Offset to 0, and save — otherwise the machine keeps applying the offset it already has and the reading is not the valve's own drop. Take every measurement with no puck in the portafilter, then turn the mode back on once the numbers are in."
 msgstr "Deaktiviere vor der Messung „Offset mit Durchfluss variieren“, setze den Druck-Offset auf 0 und speichere — sonst wendet die Maschine weiterhin den vorhandenen Offset an und der Messwert ist nicht der Druckabfall des Ventils selbst. Führe jede Messung ohne Kaffeemehl im Siebträger durch und aktiviere den Modus wieder, sobald die Werte eingetragen sind."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Begin"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -785,6 +836,7 @@ msgstr "{name} nicht erreichbar"
 
 #: src/app/ConnectionGate.jsx
 #: src/app/MachineSetup.jsx
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
@@ -818,6 +870,10 @@ msgstr "Canvas-Aufnahme wird in diesem Browser nicht unterstützt."
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "Canvas export is not supported in this environment."
 msgstr "Canvas-Export wird in dieser Umgebung nicht unterstützt."
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Captured {label}: {bar} bar, {flow} g/s (duty {duty})."
+msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Caution: pressurized hot water"
@@ -948,6 +1004,11 @@ msgstr "Shot-Details einklappen"
 msgid "Collapse statistics toolbar"
 msgstr "Statistik-Werkzeugleiste einklappen"
 
+#. placeholder {0}: grams.toFixed(1)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Collected {0} g (auto-captures ~{captureTarget} g)"
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgid "Column Spacing"
 msgstr "Spaltenabstand"
@@ -1034,9 +1095,25 @@ msgstr "Löschen des Shots bestätigen"
 msgid "Connect"
 msgstr "Verbinden"
 
+#: src/components/PumpFlowCalibration/IdleSection.jsx
+msgid "Connect a Bluetooth scale and place it with a cup under the steam wand, and keep it connected through the run — the measurement reads the scale. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Connect a Bluetooth scale first — the calibration reads the scale."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Connect a Bluetooth scale first — the measurement reads the scale."
+msgstr ""
+
 #: src/app/MachineSetup.jsx
 msgid "Connect to your GaggiMate"
 msgstr "Mit deinem GaggiMate verbinden"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Connect your Bluetooth scale and place it with a cup under the outlet before you start, and keep it connected through the run — the measurement reads the scale."
+msgstr ""
 
 #: src/app/MachineSwitcher.jsx
 msgid "Connected"
@@ -1132,6 +1209,10 @@ msgstr "Shot {id} konnte nicht gelöscht werden. Bitte erneut versuchen."
 msgid "Could not export any shots. Please try again."
 msgstr "Es konnten keine Shots exportiert werden. Bitte erneut versuchen."
 
+#: src/utils/pumpFlowCalibration.js
+msgid "Could not fit the measurement window."
+msgstr ""
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not generate an image."
 msgstr "Bild konnte nicht generiert werden."
@@ -1160,6 +1241,10 @@ msgstr "Bild konnte nicht entfernt werden"
 msgid "Could not restore previous profile: {message}"
 msgstr "Vorheriges Profil konnte nicht wiederhergestellt werden: {message}"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Could not restore your profile: {message}"
+msgstr ""
+
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
 msgstr "Verbindung zu {errorAddress} fehlgeschlagen"
@@ -1184,9 +1269,14 @@ msgstr "Profil erstellen"
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Aktuelle Koeffizienten sind nicht numerisch: „{raw}“"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "Current coefficients:"
 msgstr "Aktuelle Koeffizienten:"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Current F1,F9"
+msgstr ""
 
 #: src/components/OverviewChart.jsx
 msgid "Current Flow"
@@ -1238,6 +1328,14 @@ msgstr "Benutzerdefiniert"
 #: src/components/MachineProfileControl.jsx
 msgid "Custom machine"
 msgstr "Benutzerdefinierte Maschine"
+
+#: src/components/PumpFlowCalibration/ModeSelector.jsx
+msgid "Custom pressures"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Custom pressures calibrates at two pressures you pick, instead of 1 and 9 bar. The pump runs under pressure control at a ceiling ({maxPressure} bar), and the restriction you fit sets where it sits below that."
+msgstr ""
 
 #: src/components/MachineProfileFields.jsx
 msgid "Custom resistance (kΩ)"
@@ -1514,6 +1612,7 @@ msgstr "Vergleichsmodus deaktivieren"
 msgid "Disabled"
 msgstr "Deaktiviert"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/Settings/index.jsx
 msgid "Discard"
@@ -1557,6 +1656,7 @@ msgstr "Möchtest du wirklich alle {count} gefilterten Profile exportieren? (Pro
 msgid "Do you really want to export all {count} filtered shots? (Shots are downloaded individually, one after the other.)"
 msgstr "Möchtest du wirklich alle {count} gefilterten Shots exportieren? (Shots werden einzeln nacheinander heruntergeladen.)"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/SetupWizard/index.jsx
 msgid "Done"
@@ -1837,6 +1937,7 @@ msgstr "Fehlerfarbe"
 msgid "Error loading devices. Please try again."
 msgstr "Fehler beim Laden der Geräte. Bitte versuche es erneut."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Error: {message}"
 msgstr "Fehler: {message}"
@@ -2066,6 +2167,18 @@ msgstr "Farbe für Beendet"
 msgid "Firmware {version} – not all features may be available."
 msgstr "Firmware {version} – möglicherweise sind nicht alle Funktionen verfügbar."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Fit an empty group head, then press Start pump."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Fit complete: F1 {f1}, F9 {f9}."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Fit your restriction (basket or wand), then press Start pump."
+msgstr ""
+
 #: src/utils/panelDefinitions.js
 msgid "Flexible Space"
 msgstr "Flexibler Abstand"
@@ -2106,6 +2219,10 @@ msgstr "Durchfluss unter"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Flow Limit"
 msgstr "Durchflussgrenze"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Flow or pressure drifted during the window — less reliable. Consider a redo."
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
@@ -2194,6 +2311,14 @@ msgstr "Voll"
 #: src/pages/SetupWizard/index.jsx
 msgid "Further Resources"
 msgstr "Hilfe & Guides"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "g (scale)"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "g/s (est.)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "GaggiMate (GM)"
@@ -2371,6 +2496,15 @@ msgstr "Heizparameter"
 msgid "Heating test"
 msgstr "Heiztest"
 
+#. placeholder {0}: fmt(curTemp, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Heating to {targetTemp} °C (now {0} °C)… Start pump unlocks once it's there."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Heating…"
+msgstr ""
+
 #: src/components/SettingsFormField.jsx
 msgid "Hidden / Available"
 msgstr "Ausgeblendet / Verfügbar"
@@ -2403,6 +2537,14 @@ msgstr "Legende ausblenden"
 #: src/components/VisualizerUploadModal.jsx
 msgid "Hide password"
 msgstr "Passwort verbergen"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "high point"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "High point"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableCells.jsx
 msgid "High Scale Delay"
@@ -2613,6 +2755,10 @@ msgstr "Ungültiger Wert für {field}: {valueError}"
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS erlaubt GaggiMate nur, mit deinen Maschinen verbunden zu bleiben, solange die App geöffnet ist. Benachrichtigungen enden wenige Sekunden, nachdem du zu einer anderen App wechselst oder dein Smartphone sperrst."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Keep current"
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
 msgstr "Ausgewähltes Profil beibehalten"
@@ -2620,6 +2766,11 @@ msgstr "Ausgewähltes Profil beibehalten"
 #: src/pages/ShotAnalyzer/components/shotChart/controls/ShotChartControls.jsx
 msgid "Keep this window focused while the replay is being recorded."
 msgstr "Lass dieses Fenster im Fokus, während das Replay aufgezeichnet wird."
+
+#. placeholder {0}: i + 1
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Keeping point {0}: {bar} bar, {flow} g/s (from stored calibration)."
+msgstr ""
 
 #: src/app/MachineSetup.jsx
 msgid "Kitchen"
@@ -2772,6 +2923,14 @@ msgstr "Suche nach Maschinen… Falls deine nicht erscheint, füge sie über ihr
 msgid "Low"
 msgstr "Niedrig"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "low point"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Low point"
+msgstr ""
+
 #: src/pages/ShotHistory/index.jsx
 msgid "Lowest ID first"
 msgstr "Niedrigste ID zuerst"
@@ -2904,6 +3063,10 @@ msgstr "Max."
 msgid "Max brightness"
 msgstr "Maximale Helligkeit"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Max calibration pressure"
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgid "Max Pressure"
 msgstr "Max. Druck"
@@ -2955,6 +3118,22 @@ msgstr "Maximaler Druck (0 = ignorieren)"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Maximum Pump Power (0 - 1)"
 msgstr "Maximale Pumpenleistung (0 - 1)"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measure"
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "Measured flow must be positive at both points."
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "Measured flow was not positive — redo this point."
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "Measurement window too short — let more water through before stopping."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "MediaRecorder is not supported in this browser."
@@ -3143,6 +3322,10 @@ msgstr "Nie"
 msgid "NEW"
 msgstr "NEU"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "New F1,F9"
+msgstr ""
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "Neuer Shot ist nicht im Verlauf erschienen – wurde er abgebrochen?"
@@ -3272,6 +3455,11 @@ msgstr "Keine Shots entsprechen deinen Such- und Filterkriterien"
 msgid "No Statistics Built Yet"
 msgstr "Noch keine Statistiken erstellt"
 
+#. placeholder {0}: i + 1
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "No stored point to keep for point {0}. Set it to Measure."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "No supported video recorder was found for replay export."
 msgstr "Kein unterstützter Videorecorder für den Replay-Export gefunden."
@@ -3287,6 +3475,10 @@ msgstr "Kein Zeitstempel verfügbar"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
 msgstr "Es wurden keine gültigen Verstärkungen ermittelt. Deine bestehenden PID-Einstellungen wurden beibehalten. Erhöhe die Testdauer oder stelle sicher, dass der Boiler zu Beginn kalt war."
+
+#: src/utils/pumpFlowCalibration.js
+msgid "Non-numeric calibration value ({label})."
+msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgctxt "button behavior"
@@ -3398,6 +3590,10 @@ msgstr "Beim Deaktivieren von Dampf (s)"
 #: src/app/MachineSetup.jsx
 msgid "On this network"
 msgstr "In diesem Netzwerk"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Only {g} g collected — low confidence. Consider a redo with more water."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/libraryImport.js
 msgid "Only profile files can be imported in the profile field."
@@ -3656,10 +3852,6 @@ msgstr "Shot anheften"
 msgid "pinned: use true or false."
 msgstr "pinned: verwende true oder false."
 
-#: src/components/PumpFlowCalibration/IdleSection.jsx
-msgid "Place a scale with a cup under the steam wand. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
-msgstr "Stelle eine Waage mit einer Tasse unter die Dampflanze. Schließe das Dampfventil gerade so weit, dass die Maschine in jeder <0>Build</0>-Phase den Zieldruck erreichen kann."
-
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Play statistics"
 msgstr "Statistiken abspielen"
@@ -3702,6 +3894,14 @@ msgstr "Durchfluss Punkt {n}"
 msgid "Point {n} pressure"
 msgstr "Druck Punkt {n}"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Point 1 — low"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Point 1 — low pressure"
+msgstr ""
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Point 1 flow must be above zero. If nothing flowed there, your valve cracks open above that pressure — take point 1 higher."
 msgstr "Der Durchfluss von Punkt 1 muss über null liegen. Floss dort nichts, öffnet dein Ventil erst oberhalb dieses Drucks — lege Punkt 1 höher."
@@ -3709,6 +3909,14 @@ msgstr "Der Durchfluss von Punkt 1 muss über null liegen. Floss dort nichts, ö
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Point 1 pressure must be above zero — take it comfortably above where your valve cracks open."
 msgstr "Der Druck von Punkt 1 muss über null liegen — nimm ihn deutlich oberhalb des Drucks, bei dem dein Ventil öffnet."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Point 2 — high"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Point 2 — high pressure"
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
@@ -3761,6 +3969,11 @@ msgstr "Export wird vorbereitet..."
 #: src/pages/ShotAnalyzer/components/shotChart/constants.js
 msgid "Preparing MP4 export..."
 msgstr "MP4-Export wird vorbereitet..."
+
+#. placeholder {0}: i + 1
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Preparing point {0} (target {target} °C)..."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/constants.js
 msgid "Preparing shot JSON..."
@@ -3873,6 +4086,10 @@ msgstr "Druckziel"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Pressure test"
 msgstr "Drucktest"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Pressure-control ceiling used by the Custom pressures calibration (default 15). The run holds the pump against this; keep it below your sensor rating."
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ShotHistory/index.jsx
@@ -4078,6 +4295,10 @@ msgid "Pump Flow Calibration"
 msgstr "Kalibrierung des Pumpendurchflusses"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Pump flow calibration points"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Pump Flow Coefficients"
 msgstr "Pumpendurchfluss-Koeffizienten"
 
@@ -4088,6 +4309,10 @@ msgstr "Pumpen-Durchflussmodus"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Pump flow mode (PRO feature)"
 msgstr "Pumpen-Durchflussmodus (PRO-Funktion)"
+
+#: src/utils/pumpFlowCalibration.js
+msgid "Pump flow should fall as pressure rises, but the higher-pressure point measured a higher flow. Re-check the two captures."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/utils/formatting.js
 msgid "Pump Flow Stop"
@@ -4143,6 +4368,10 @@ msgstr "Pumpen-Druckmodus"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Pump pressure mode (PRO feature)"
 msgstr "Pumpen-Druckmodus (PRO-Funktion)"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Pump running. Set your pressure and let it collect; press Stop & capture once it's steady (it auto-captures too)."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Pump Slip Coefficients"
@@ -4438,6 +4667,10 @@ msgstr "Profilstandards wiederherstellen"
 msgid "Restoring previous profile..."
 msgstr "Vorheriges Profil wird wiederhergestellt..."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Result"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "Replay fortsetzen"
@@ -4476,6 +4709,10 @@ msgstr "Einrichtungsassistent starten"
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Running shot..."
 msgstr "Shot läuft..."
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Running the pump for the {label}. Set your pressure and let it collect; then Stop & capture."
+msgstr ""
 
 #: src/pages/Settings/PluginCard.jsx
 msgctxt "Saturday, one letter"
@@ -4545,6 +4782,7 @@ msgstr "Kanal speichern & aktualisieren"
 msgid "Save current selection as your new 'Standard'?"
 msgstr "Aktuelle Auswahl als neuen „Standard“ speichern?"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Save failed: {message}"
 msgstr "Speichern fehlgeschlagen: {message}"
@@ -4583,6 +4821,7 @@ msgstr "Im Browser speichern. Klicken, um Importe vorübergehend auf Ansehen umz
 msgid "Save to Browser. Imported shots and profiles will now be saved to the browser library."
 msgstr "Im Browser speichern. Importierte Shots und Profile werden jetzt in der Browserbibliothek gespeichert."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Save to machine"
 msgstr "Auf der Maschine speichern"
@@ -4601,6 +4840,10 @@ msgstr "Gespeichert"
 msgid "Saved scale"
 msgstr "Gespeicherte Waage"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Saved to machine: coefficients {newCoeffs} and the measured points."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Saving calibration profile..."
 msgstr "Kalibrierprofil wird gespeichert..."
@@ -4618,6 +4861,10 @@ msgstr "Profil wird gespeichert..."
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Saving..."
 msgstr "Speichert..."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Saving…"
+msgstr ""
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Scale"
@@ -5276,6 +5523,10 @@ msgstr "Vergleichsmodus starten oder beenden."
 msgid "Start pressure test"
 msgstr "Drucktest starten"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Start pump"
+msgstr ""
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Start Ramp from"
 msgstr "Rampe starten ab"
@@ -5395,6 +5646,10 @@ msgstr "Stopp"
 msgctxt "shot stop"
 msgid "Stop"
 msgstr "Stopp"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Stop & capture"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableChrome.jsx
 msgid "Stop reason"
@@ -5660,6 +5915,7 @@ msgstr "Geschmacksnotizen, Beobachtungen zum Bezug usw. ..."
 msgid "Tasting notes, brewing observations..."
 msgstr "Geschmacksnotizen, Beobachtungen zum Bezug..."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/utils/metricDefinitions.js
 msgid "Temp"
 msgstr "Temp."
@@ -5812,6 +6068,10 @@ msgstr "Die Datei enthält kein Einstellungsobjekt."
 msgid "The firmware version is not known yet"
 msgstr "Die Firmware-Version ist noch nicht bekannt"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "The flow is fit from the shot log over the last {CUSTOM_MEASURE_GRAMS} g before the pump stops. Your pressure offset is ignored automatically during each run."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "Folgende Warnungen sind derzeit aktiv:"
@@ -5840,9 +6100,17 @@ msgstr "Die Maschine ist beschäftigt, versuche es gleich noch einmal."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "Die Maschine ist beschäftigt. Stoppe den laufenden Vorgang und versuche es erneut."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "The machine is hot. If you're measuring through the steam wand, run some water to cool it below ~{CUSTOM_WAND_HOT_WARN_C} °C so it doesn't flash to steam."
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "Die Maschine startet neu und verbindet sich mit deinem Netzwerk. Verbinde dieses Gerät ebenfalls mit {ssid} und öffne dann <0>http://{host}</0> oder scanne den QR-Code auf dem Display der Maschine."
+
+#: src/components/PumpFlowCalibration/ModeSelector.jsx
+msgid "The machine targets 1 and 9 bar; you hold each with the steam valve while it measures."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
@@ -5860,9 +6128,29 @@ msgstr "Das Profil wurde wahrscheinlich seit der Aufzeichnung dieses Shots aktua
 msgid "The profile's dose is saved to the shot history."
 msgstr "Die Dosis des Profils wird im Shot-Verlauf gespeichert."
 
+#: src/utils/pumpFlowCalibration.js
+msgid "The pump run was too short to measure."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/ModeSelector.jsx
+msgid "The pump runs at full power; dial any two pressures you choose and capture each when it is steady."
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "Die Pumpe läuft bei geschlossenem 3-Wege-Ventil, bis der Druck nicht weiter steigt. Dann stoppt die Pumpe und das Ventil öffnet sich, wodurch der Druck auf etwa 0 bar abfallen sollte."
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "The run did not appear in shot history — was it cancelled?"
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "The scale disconnected during the measurement — reconnect it and redo this point."
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "The scale saw no weight increase in the window — is a scale under the outlet?"
+msgstr ""
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -5884,6 +6172,10 @@ msgstr "Der zweite Druck muss höher sein als der erste."
 msgid "The selected profile can't be deleted"
 msgstr "Das ausgewählte Profil kann nicht gelöscht werden"
 
+#: src/utils/pumpFlowCalibration.js
+msgid "The shot log has too few samples to measure."
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
 msgstr "Die Temperatur ist nicht gestiegen. Prüfe die Verkabelung der Heizung, das SSR und die Thermosicherungen."
@@ -5895,6 +6187,14 @@ msgstr "Der Temperatursensor hat einen ungültigen Messwert geliefert. Prüfe da
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The test was stopped before it finished."
 msgstr "Der Test wurde vor dem Abschluss gestoppt."
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The two measured points behind the coefficients above, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
+msgstr ""
+
+#: src/utils/pumpFlowCalibration.js
+msgid "The two pressures are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
@@ -6018,6 +6318,15 @@ msgstr "Angeheftete Profile zuerst umschalten"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "Angeheftete Shots zuerst umschalten"
+
+#. placeholder {0}: fmt(curTemp, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Too hot to measure ({0} °C). Run some water or wait until it's below {CUSTOM_MAX_TEMP_C} °C."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Too hot to measure ({temp} °C). Run some water or wait until it's below {CUSTOM_MAX_TEMP_C} °C, then Start pump."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx
@@ -6713,6 +7022,10 @@ msgstr "Deine neuen PID-Werte wurden erfolgreich gespeichert."
 #: src/app/MachineSetup.jsx
 msgid "Your phone needs to be on the same Wi-Fi network as the machine."
 msgstr "Dein Smartphone muss im selben Wi-Fi-Netzwerk wie die Maschine sein."
+
+#: src/components/PumpFlowCalibration/IdleSection.jsx
+msgid "Your pressure offset is turned off automatically for the calibration run and restored when it finishes."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Your saved shots and profiles directly from the GaggiMate internal storage."

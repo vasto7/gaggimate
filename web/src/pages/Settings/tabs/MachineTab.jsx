@@ -281,6 +281,47 @@ function ValveCalibrationFields({ formData, onChange }) {
   );
 }
 
+// The two measured (pressure, flow) points + temperatures behind the pump-flow coefficients,
+// recorded by the Custom calibration. Reported here and hand-editable; 0 means none on record.
+function PumpCalPointFields({ formData, onChange }) {
+  const { t } = useLingui();
+  const field = (name, label, unit) => (
+    <label className='flex items-center gap-2 text-sm'>
+      <span className='w-28'>{label}</span>
+      <input
+        type='number'
+        step='0.001'
+        className='input input-bordered input-sm w-28'
+        name={name}
+        value={formData[name]}
+        onChange={onChange(name)}
+      />
+      <span className='text-base-content/60'>{unit}</span>
+    </label>
+  );
+  return (
+    <div className='border-base-300 mt-2 rounded-md border p-3'>
+      <div className='mb-1 text-sm font-medium'>
+        <Trans>Pump flow calibration points</Trans>
+      </div>
+      <p className='text-base-content/60 mb-2 text-xs'>
+        <Trans>
+          The two measured points behind the coefficients above, recorded by the Custom pressures
+          calibration. 0 means none on record. Editing the coefficients by hand clears these.
+        </Trans>
+      </p>
+      <div className='grid grid-cols-1 gap-2 md:grid-cols-2'>
+        {field('pumpCalP1', t`Low pressure`, 'bar')}
+        {field('pumpCalF1', t`Low flow`, 'g/s')}
+        {field('pumpCalP2', t`High pressure`, 'bar')}
+        {field('pumpCalF2', t`High flow`, 'g/s')}
+        {field('pumpCalT1', t`Low temp`, '°C')}
+        {field('pumpCalT2', t`High temp`, '°C')}
+      </div>
+    </div>
+  );
+}
+
 function SunriseColorField({ id, label, value, fallback, onChange }) {
   return (
     <SettingsFormField label={label} htmlFor={id} noMargin>
@@ -577,6 +618,29 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
                     onChange={onChange('pumpModelCoeffs')}
                   />
                 </SettingsFormField>
+                {pressureAvailable.value && (
+                  <InputGroupField
+                    label={t`Max calibration pressure`}
+                    htmlFor='pumpCalMaxPressure'
+                    unit='bar'
+                    helpText={t`Pressure-control ceiling used by the Custom pressures calibration (default 15). The run holds the pump against this; keep it below your sensor rating.`}
+                    noMargin
+                  >
+                    <input
+                      id='pumpCalMaxPressure'
+                      name='pumpCalMaxPressure'
+                      type='number'
+                      step='0.1'
+                      className='grow'
+                      placeholder='15'
+                      value={formData.pumpCalMaxPressure}
+                      onChange={onChange('pumpCalMaxPressure')}
+                    />
+                  </InputGroupField>
+                )}
+                <div className='md:col-span-2'>
+                  <PumpCalPointFields formData={formData} onChange={onChange} />
+                </div>
                 {pressureAvailable.value && !formData.pressureOffsetFlowDerived && (
                   <InputGroupField
                     label={t`Pressure Offset`}
