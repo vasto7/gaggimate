@@ -312,6 +312,10 @@ class Controller {
     mutable std::recursive_mutex processMutex;
     std::unique_ptr<Process> currentProcess;
     std::unique_ptr<Process> lastProcess;
+    // Set at brew start from the running profile's ignorePressureOffset flag, reset when the process
+    // ends. While set, getEffectivePressureOffset() returns 0 so a calibration run measures in the
+    // system-pressure frame. Reset on every end path so it can never leak into the next shot.
+    bool ignoreOffsetThisRun = false;
 
     unsigned long grindActiveUntil = 0;
     unsigned long lastPing = 0;

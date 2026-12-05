@@ -849,6 +849,10 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
     }
     processCompleted = false;
     this->currentProcess = std::move(process);
+    // Suppress the pressure offset for a calibration brew (profile flag). Set here from the running
+    // profile; deactivateLocked() resets it on every end path.
+    ignoreOffsetThisRun = this->currentProcess != nullptr && this->currentProcess->getType() == MODE_BREW &&
+                          profileManager->getSelectedProfile().ignorePressureOffset;
     applyConnectionPriority(); // shot started -> tight BLE interval
     events.push_back("controller:process:start");
     updateLastAction();
@@ -1308,6 +1312,7 @@ void Controller::deactivateLocked(std::vector<const char *> &events) {
         return;
     }
     lastProcess = std::move(currentProcess);
+    ignoreOffsetThisRun = false; // run ended; never carry offset suppression into the next shot
     bool utility = false;
     if (lastProcess->getType() == MODE_BREW) {
         utility = static_cast<BrewProcess *>(lastProcess.get())->isUtility();
@@ -1438,6 +1443,10 @@ void Controller::onTempRead(float temperature) {
 // Thin adapter over valveOffsetAt() in ValveOffset.h, which holds the calculation and its guards
 // so they can be unit tested without an Arduino runtime.
 float Controller::getEffectivePressureOffset() const {
+    // A calibration run (profile with ignorePressureOffset) measures in the system-pressure frame,
+    // so the offset is zero for the duration of the run — nothing is written to settings.
+    if (ignoreOffsetThisRun)
+        return 0.0f;
     return valveOffsetAt(currentPumpFlow, settings.getPressureOffset(), settings.isPressureOffsetFlowDerived(),
                          settings.getValveCalP1(), settings.getValveCalF1(), settings.getValveCalP2(), settings.getValveCalF2(),
                          settings.getValveCalPMax());

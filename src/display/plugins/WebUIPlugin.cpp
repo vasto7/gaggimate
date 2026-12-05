@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <display/core/Controller.h>
 #include <display/core/MachineProfileStore.h>
+#include <display/core/PumpCalClear.h>
 #include <display/core/MachineProfiles.h>
 #include <display/core/ProfileImage.h>
 #include <display/core/ProfileManager.h>
@@ -544,10 +545,53 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setSteamPid(request->arg("steamPid"));
             if (request->hasArg("pid"))
                 settings->setPid(request->arg("pid"));
+            // Capture pre-save pump-flow state BEFORE the setters below run, for the
+            // clear-on-coeff-change rule (see PumpCalClear.h).
+            const String pumpCalOldCoeffs = settings->getPumpModelCoeffs();
+            const PumpCalPoints pumpCalStored{settings->getPumpCalP1(), settings->getPumpCalF1(),
+                                              settings->getPumpCalP2(), settings->getPumpCalF2(),
+                                              settings->getPumpCalT1(), settings->getPumpCalT2()};
+            const bool pumpCalPointsPosted = request->hasArg("pumpCalP1") || request->hasArg("pumpCalF1") ||
+                                             request->hasArg("pumpCalP2") || request->hasArg("pumpCalF2") ||
+                                             request->hasArg("pumpCalT1") || request->hasArg("pumpCalT2");
+            const PumpCalPoints pumpCalPosted{
+                request->hasArg("pumpCalP1") ? request->arg("pumpCalP1").toFloat() : pumpCalStored.p1,
+                request->hasArg("pumpCalF1") ? request->arg("pumpCalF1").toFloat() : pumpCalStored.f1,
+                request->hasArg("pumpCalP2") ? request->arg("pumpCalP2").toFloat() : pumpCalStored.p2,
+                request->hasArg("pumpCalF2") ? request->arg("pumpCalF2").toFloat() : pumpCalStored.f2,
+                request->hasArg("pumpCalT1") ? request->arg("pumpCalT1").toFloat() : pumpCalStored.t1,
+                request->hasArg("pumpCalT2") ? request->arg("pumpCalT2").toFloat() : pumpCalStored.t2};
+            const bool pumpCalCoeffsChanged =
+                request->hasArg("pumpModelCoeffs") && request->arg("pumpModelCoeffs") != pumpCalOldCoeffs;
+
             if (request->hasArg("pumpModelCoeffs"))
                 settings->setPumpModelCoeffs(request->arg("pumpModelCoeffs"));
             if (request->hasArg("pumpSlipCoeffs"))
                 settings->setPumpSlipCoeffs(request->arg("pumpSlipCoeffs"));
+            if (request->hasArg("pumpCalP1"))
+                settings->setPumpCalP1(request->arg("pumpCalP1").toFloat());
+            if (request->hasArg("pumpCalF1"))
+                settings->setPumpCalF1(request->arg("pumpCalF1").toFloat());
+            if (request->hasArg("pumpCalP2"))
+                settings->setPumpCalP2(request->arg("pumpCalP2").toFloat());
+            if (request->hasArg("pumpCalF2"))
+                settings->setPumpCalF2(request->arg("pumpCalF2").toFloat());
+            if (request->hasArg("pumpCalT1"))
+                settings->setPumpCalT1(request->arg("pumpCalT1").toFloat());
+            if (request->hasArg("pumpCalT2"))
+                settings->setPumpCalT2(request->arg("pumpCalT2").toFloat());
+            if (request->hasArg("pumpCalMaxPressure"))
+                settings->setPumpCalMaxPressure(request->arg("pumpCalMaxPressure").toFloat());
+            // Hand-editing the coefficients invalidates any stored points (they described the old
+            // coefficients); a calibration run posts new points and keeps them.
+            if (shouldClearPumpCalPoints(pumpCalCoeffsChanged, pumpCalPointsPosted, pumpCalStored, pumpCalPosted)) {
+                settings->setPumpCalP1(0.0f);
+                settings->setPumpCalF1(0.0f);
+                settings->setPumpCalP2(0.0f);
+                settings->setPumpCalF2(0.0f);
+                settings->setPumpCalT1(0.0f);
+                settings->setPumpCalT2(0.0f);
+            }
             if (request->hasArg("wifiSsid"))
                 settings->setWifiSsid(request->arg("wifiSsid"));
             if (request->hasArg("mdnsName"))
@@ -819,6 +863,14 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["valveCalF2"] = String(settings.getValveCalF2(), 3);
     doc["valveCalPMax"] = String(settings.getValveCalPMax(), 3);
     doc["valveCalFMax"] = String(settings.getValveCalFMax(), 3);
+    // Pump-flow calibration points, served at 3 dp for the same reason as the valve points above.
+    doc["pumpCalP1"] = String(settings.getPumpCalP1(), 3);
+    doc["pumpCalF1"] = String(settings.getPumpCalF1(), 3);
+    doc["pumpCalP2"] = String(settings.getPumpCalP2(), 3);
+    doc["pumpCalF2"] = String(settings.getPumpCalF2(), 3);
+    doc["pumpCalT1"] = String(settings.getPumpCalT1(), 3);
+    doc["pumpCalT2"] = String(settings.getPumpCalT2(), 3);
+    doc["pumpCalMaxPressure"] = String(settings.getPumpCalMaxPressure(), 3);
     doc["pressureScaling"] = String(settings.getPressureScaling());
     doc["scaleFactor1"] = settings.getScaleFactor1();
     doc["scaleFactor2"] = settings.getScaleFactor2();

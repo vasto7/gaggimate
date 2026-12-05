@@ -243,6 +243,28 @@ void Settings::setPumpModelCoeffs(const String &pumpModelCoeffs) { this->pumpMod
 
 void Settings::setPumpSlipCoeffs(const String &pumpSlipCoeffs) { this->pumpSlipCoeffs.set(pumpSlipCoeffs); }
 
+// Pump-flow calibration points are stored at 3 dp so the value served to the settings page, the
+// value it posts back, and the value held here are identical. The clear-on-coeff-change rule
+// compares posted points against stored points for exact equality, which only holds if neither
+// side carries extra precision the other rounded away.
+static inline float roundTo3dp(float v) {
+    return std::isfinite(v) ? static_cast<float>(std::round(static_cast<double>(v) * 1000.0) / 1000.0) : v;
+}
+
+void Settings::setPumpCalP1(const float p1) { pumpCalP1.set(roundTo3dp(p1)); }
+
+void Settings::setPumpCalF1(const float f1) { pumpCalF1.set(roundTo3dp(f1)); }
+
+void Settings::setPumpCalP2(const float p2) { pumpCalP2.set(roundTo3dp(p2)); }
+
+void Settings::setPumpCalF2(const float f2) { pumpCalF2.set(roundTo3dp(f2)); }
+
+void Settings::setPumpCalT1(const float t1) { pumpCalT1.set(roundTo3dp(t1)); }
+
+void Settings::setPumpCalT2(const float t2) { pumpCalT2.set(roundTo3dp(t2)); }
+
+void Settings::setPumpCalMaxPressure(const float pressure) { pumpCalMaxPressure.set(roundTo3dp(pressure)); }
+
 void Settings::setWifiSsid(const String &wifiSsid) { this->wifiSsid.set(wifiSsid); }
 
 void Settings::setWifiPassword(const String &wifiPassword) { this->wifiPassword.set(wifiPassword); }
