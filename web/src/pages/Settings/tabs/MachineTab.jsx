@@ -19,6 +19,7 @@ import {
 } from '../../../components/SettingsFormField.jsx';
 import { CleaningSection } from './CleaningSection.jsx';
 import { validateTankCalibration } from '../../../utils/waterLevel.js';
+import { fitTwoPointCoeffs } from '../../../utils/pumpFlowCalibration.js';
 
 const gearpumpAddon = computed(() => machine.value.capabilities.gearpumpAddon);
 const ledControl = computed(() => machine.value.capabilities.ledControl);
@@ -283,15 +284,95 @@ function ValveCalibrationFields({ formData, onChange }) {
 
 // The two measured (pressure, flow) points + temperatures behind the pump-flow coefficients,
 // recorded by the Custom calibration. Reported here and hand-editable; 0 means none on record.
-function PumpCalPointFields({ formData, onChange }) {
+// The pump model is the straight line through the two calibration points, re-expressed as its flow
+// at 1 bar and 9 bar. The points fully determine the coefficients (via the fit); the coefficients
+// don't recover the points. So the only consistent states are: coefficients with matching points, or
+// coefficients with the points blank. These helpers classify the form into those states so the UI
+// can offer Recalculate and block an inconsistent save.
+function parseCoeffsPair(s) {
+  const parts = String(s ?? '')
+    .split(',')
+    .map(x => Number.parseFloat(x.trim()));
+  return parts.length === 2 && parts.every(Number.isFinite) ? parts : null;
+}
+
+function coeffsMatch(a, b) {
+  const pa = parseCoeffsPair(a);
+  const pb = parseCoeffsPair(b);
+  if (!pa || !pb) return false;
+  // Loose: stored coefficients and points are both 3-dp rounded, so refitting the points drifts a
+  // little. A real point edit moves the coefficients far more than this.
+  return Math.abs(pa[0] - pb[0]) < 0.01 && Math.abs(pa[1] - pb[1]) < 0.01;
+}
+
+function pumpModelState(formData) {
+  const num = v => Number.parseFloat(v);
+  const p1 = num(formData.pumpCalP1);
+  const f1 = num(formData.pumpCalF1);
+  const p2 = num(formData.pumpCalP2);
+  const f2 = num(formData.pumpCalF2);
+  const has = v => Number.isFinite(v) && v > 0;
+  const present = [p1, f1, p2, f2].filter(has).length;
+  if (present === 0) return { status: 'blank' }; // no points on record — coefficients stand alone
+  if (present < 4) return { status: 'incomplete' }; // partial pair — can't fit
+  const lowFirst = p1 <= p2;
+  let fit;
+  try {
+    fit = fitTwoPointCoeffs(
+      lowFirst ? p1 : p2,
+      lowFirst ? f1 : f2,
+      lowFirst ? p2 : p1,
+      lowFirst ? f2 : f1,
+    );
+  } catch (e) {
+    return { status: 'invalid', reason: e.message };
+  }
+  return coeffsMatch(formData.pumpModelCoeffs, fit.newCoeffs)
+    ? { status: 'consistent', fit }
+    : { status: 'stale', fit };
+}
+
+// Pump Flow Coefficients + the two calibration points behind them, as Low/High rows. The
+// coefficients are what the machine actually uses; the points are a record that also feeds "Keep
+// current" in the Custom calibration. Editing a point marks the coefficients stale and blocks the
+// save (via the coefficients input's custom validity) until you Recalculate or clear the points.
+// Hand-editing the coefficients clears the points, since they'd no longer describe them.
+function PumpModelFields({ formData, onChange, setField }) {
   const { t } = useLingui();
-  const field = (name, label, unit) => (
-    <label className='flex items-center gap-2 text-sm'>
-      <span className='w-28'>{label}</span>
+  const coeffsRef = useRef(null);
+  const state = pumpModelState(formData);
+
+  useEffect(() => {
+    const el = coeffsRef.current;
+    if (!el) return undefined;
+    let msg = '';
+    if (state.status === 'stale')
+      msg = t`The calibration points changed — recalculate the coefficients or clear the points.`;
+    else if (state.status === 'incomplete')
+      msg = t`Enter both calibration points (pressure and flow), or clear them.`;
+    else if (state.status === 'invalid') msg = state.reason;
+    el.setCustomValidity(msg);
+    return () => el.setCustomValidity('');
+  }, [state.status, state.reason, t]);
+
+  const clearPoints = () => {
+    for (const k of ['pumpCalP1', 'pumpCalF1', 'pumpCalP2', 'pumpCalF2', 'pumpCalT1', 'pumpCalT2'])
+      setField(k, '0');
+  };
+  const onCoeffsChange = e => {
+    setField('pumpModelCoeffs', e.target.value);
+    clearPoints();
+  };
+  const recalculate = () => {
+    if (state.fit) setField('pumpModelCoeffs', state.fit.newCoeffs);
+  };
+
+  const cell = (name, unit) => (
+    <label className='flex items-center gap-1.5 text-sm'>
       <input
         type='number'
         step='0.001'
-        className='input input-bordered input-sm w-28'
+        className='input input-bordered input-sm w-24'
         name={name}
         value={formData[name]}
         onChange={onChange(name)}
@@ -299,25 +380,68 @@ function PumpCalPointFields({ formData, onChange }) {
       <span className='text-base-content/60'>{unit}</span>
     </label>
   );
+  const pointRow = (label, p, f, tmp) => (
+    <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+      <span className='w-12 text-sm font-semibold'>{label}</span>
+      {cell(p, 'bar')}
+      {cell(f, 'g/s')}
+      {cell(tmp, '°C')}
+    </div>
+  );
+
   return (
-    <div className='border-base-300 mt-2 rounded-md border p-3'>
-      <div className='mb-1 text-sm font-medium'>
+    <div className='border-base-300 rounded-md border p-3'>
+      <SettingsFormField
+        label={t`Pump Flow Coefficients`}
+        htmlFor='pumpModelCoeffs'
+        helpText={t`Enter 2 values (flow at 1 bar, flow at 9 bar)`}
+        noMargin
+      >
+        <input
+          ref={coeffsRef}
+          id='pumpModelCoeffs'
+          name='pumpModelCoeffs'
+          type='text'
+          className='input input-bordered w-full'
+          placeholder='10.205,5.521'
+          value={formData.pumpModelCoeffs}
+          onChange={onCoeffsChange}
+        />
+      </SettingsFormField>
+
+      <div className='mt-3 mb-1 text-sm font-medium'>
         <Trans>Pump flow calibration points</Trans>
       </div>
       <p className='text-base-content/60 mb-2 text-xs'>
         <Trans>
-          The two measured points behind the coefficients above, recorded by the Custom pressures
+          The two measured points behind the coefficients, recorded by the Custom pressures
           calibration. 0 means none on record. Editing the coefficients by hand clears these.
         </Trans>
       </p>
-      <div className='grid grid-cols-1 gap-2 md:grid-cols-2'>
-        {field('pumpCalP1', t`Low pressure`, 'bar')}
-        {field('pumpCalF1', t`Low flow`, 'g/s')}
-        {field('pumpCalP2', t`High pressure`, 'bar')}
-        {field('pumpCalF2', t`High flow`, 'g/s')}
-        {field('pumpCalT1', t`Low temp`, '°C')}
-        {field('pumpCalT2', t`High temp`, '°C')}
+      <div className='space-y-2'>
+        {pointRow(t`Low`, 'pumpCalP1', 'pumpCalF1', 'pumpCalT1')}
+        {pointRow(t`High`, 'pumpCalP2', 'pumpCalF2', 'pumpCalT2')}
       </div>
+
+      {state.status === 'stale' && (
+        <div className='border-warning/40 bg-warning/10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm'>
+          <span>
+            <Trans>
+              Points changed — coefficients would become{' '}
+              <span className='font-mono'>{state.fit.newCoeffs}</span>.
+            </Trans>
+          </span>
+          <button type='button' className='btn btn-warning btn-sm' onClick={recalculate}>
+            <Trans>Recalculate coefficients</Trans>
+          </button>
+        </div>
+      )}
+      {state.status === 'incomplete' && (
+        <p className='text-warning mt-2 text-xs'>
+          <Trans>Enter both points (pressure and flow), or clear them, before saving.</Trans>
+        </p>
+      )}
+      {state.status === 'invalid' && <p className='text-error mt-2 text-xs'>{state.reason}</p>}
     </div>
   );
 }
@@ -602,22 +726,9 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
             </summary>
             <fieldset disabled={!!formData.machineProfileSelection} className='mt-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-                <SettingsFormField
-                  label={t`Pump Flow Coefficients`}
-                  htmlFor='pumpModelCoeffs'
-                  helpText={t`Enter 2 values (flow at 1 bar, flow at 9 bar)`}
-                  noMargin
-                >
-                  <input
-                    id='pumpModelCoeffs'
-                    name='pumpModelCoeffs'
-                    type='text'
-                    className='input input-bordered w-full'
-                    placeholder='10.205,5.521'
-                    value={formData.pumpModelCoeffs}
-                    onChange={onChange('pumpModelCoeffs')}
-                  />
-                </SettingsFormField>
+                <div className='md:col-span-2'>
+                  <PumpModelFields formData={formData} onChange={onChange} setField={setField} />
+                </div>
                 {pressureAvailable.value && (
                   <InputGroupField
                     label={t`Max calibration pressure`}
@@ -638,9 +749,6 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
                     />
                   </InputGroupField>
                 )}
-                <div className='md:col-span-2'>
-                  <PumpCalPointFields formData={formData} onChange={onChange} />
-                </div>
                 {pressureAvailable.value && !formData.pressureOffsetFlowDerived && (
                   <InputGroupField
                     label={t`Pressure Offset`}

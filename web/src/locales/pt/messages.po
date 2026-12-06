@@ -19,10 +19,6 @@ msgstr ""
 msgid "-- Incompatible --"
 msgstr "-- Incompatível --"
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "(entered)"
-msgstr ""
-
 #: src/pages/Statistics/components/StatisticsSearchHelp.jsx
 msgid "(exact)"
 msgstr "(exato)"
@@ -322,6 +318,10 @@ msgstr "Avançado"
 #: src/components/MachineProfileFields.jsx
 msgid "Advanced hardware settings"
 msgstr "Configurações avançadas de hardware"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "After each point you can keep it, fall back to the stored value, or redo it. The flow is fit from the shot log over the captured window, and the pressure offset is ignored automatically during each run."
+msgstr ""
 
 #: src/pages/SetupWizard/index.jsx
 msgid "After the restart, reconnect to your Wi-Fi network and open Settings → Machine to configure your machine before use."
@@ -836,6 +836,10 @@ msgstr "Calibração cancelada."
 msgid "Calibration factor for tp={targetPressure} bar is out of plausible range ({shownFactor}). Did pressure actually reach {targetPressure} bar during the Measure phase?"
 msgstr "O fator de calibração para tp={targetPressure} bar está fora da faixa plausível ({shownFactor}). A pressão realmente chegou a {targetPressure} bar durante a fase Measure?"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Calibration needs two points but only {n} was captured. Start over with both points set to Measure or Keep current."
+msgstr ""
+
 #: src/app/ConnectionGate.jsx
 msgid "Can't reach {name}"
 msgstr "Não foi possível acessar {name}"
@@ -884,6 +888,10 @@ msgstr ""
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Caution: pressurized hot water"
 msgstr "Cuidado: água quente pressurizada"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Ceiling: <0>{maxPressure}</0> bar (set in Pump Parameters)"
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -1620,6 +1628,10 @@ msgstr "Desativado"
 msgid "Discard"
 msgstr "Descartar"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Discard the point you've captured and start over?"
+msgstr ""
+
 #: src/app/MachineSwitcher.jsx
 msgid "Disconnect"
 msgstr "Desconectar"
@@ -1893,17 +1905,16 @@ msgstr "Insira um nome para este perfil"
 msgid "Enter a pressure and a flow for both calibration points."
 msgstr "Introduza uma pressão e um fluxo para ambos os pontos de calibração."
 
-#. placeholder {0}: i + 1
-#: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Enter a pressure and flow for point {0}."
-msgstr ""
-
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Enter a whole number of millimeters, 0 or more."
 msgstr "Insira um número inteiro de milímetros, 0 ou mais."
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Enter manually"
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Enter both calibration points (pressure and flow), or clear them."
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Enter both points (pressure and flow), or clear them, before saving."
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -2195,7 +2206,6 @@ msgid "Flexible Space"
 msgstr "Espaço flexível"
 
 #: src/components/ExtendedProfileChart.jsx
-#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
 #: src/utils/metricDefinitions.js
@@ -2231,6 +2241,10 @@ msgstr "Fluxo abaixo de"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Flow Limit"
 msgstr "Limite de fluxo"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Flow or pressure drifted during the window — a redo may be more reliable."
+msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Flow or pressure drifted during the window — less reliable. Consider a redo."
@@ -2550,7 +2564,7 @@ msgid "Hide password"
 msgstr "Ocultar senha"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "High flow"
+msgid "High"
 msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
@@ -2561,10 +2575,6 @@ msgstr ""
 msgid "High point"
 msgstr ""
 
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "High pressure"
-msgstr ""
-
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableCells.jsx
 msgid "High Scale Delay"
 msgstr "Atraso alto da balança"
@@ -2572,10 +2582,6 @@ msgstr "Atraso alto da balança"
 #: src/pages/ShotAnalyzer/components/analysisTable/analysisTableModel.js
 msgid "HIGH SCALE DELAY"
 msgstr "ATRASO ALTO DA BALANÇA"
-
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "High temp"
-msgstr ""
 
 #: src/pages/ShotHistory/index.jsx
 msgid "Highest ID First"
@@ -2786,9 +2792,21 @@ msgstr "O iOS só permite que o GaggiMate permaneça conectado às suas máquina
 msgid "Keep current"
 msgstr ""
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Keep going"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Keep measured"
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
 msgstr "Manter perfil selecionado"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Keep this measurement, fall back to the stored value, or redo this point."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/ShotChartControls.jsx
 msgid "Keep this window focused while the replay is being recorded."
@@ -2946,12 +2964,13 @@ msgid "Looking for machines… If yours doesn't show up, add it by its address."
 msgstr "Procurando máquinas… Se a sua não aparecer, adicione-a pelo endereço."
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/utils/metricDefinitions.js
 msgid "Low"
 msgstr "Baixo"
 
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Low flow"
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Low confidence — not much water collected. A redo with more water is safer."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
@@ -2960,14 +2979,6 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Low point"
-msgstr ""
-
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Low pressure"
-msgstr ""
-
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Low temp"
 msgstr ""
 
 #: src/pages/ShotHistory/index.jsx
@@ -3506,9 +3517,9 @@ msgstr "Nenhuma extração corresponde aos seus critérios de busca e filtro"
 msgid "No Statistics Built Yet"
 msgstr "Nenhuma estatística gerada ainda"
 
-#. placeholder {0}: i + 1
+#. placeholder {0}: rp.i + 1
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "No stored point to keep for point {0}. Measure it or enter it by hand."
+msgid "No stored point to keep for point {0}."
 msgstr ""
 
 #. placeholder {0}: i + 1
@@ -3948,12 +3959,12 @@ msgstr "PNG, JPEG, WebP ou BMP. GIFs não são compatíveis. A imagem é cortada
 
 #. placeholder {0}: i + 1
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Point {0} entered by hand: {bar} bar, {flow} g/s."
+msgid "Point {0} has no stored value — set it to Measure."
 msgstr ""
 
 #. placeholder {0}: i + 1
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Point {0} has no stored value — measure it or enter it by hand."
+msgid "Point {0} has no stored value to keep — set it to Measure."
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -3986,6 +3997,11 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Point 2 — high pressure"
+msgstr ""
+
+#. placeholder {0}: state.fit.newCoeffs
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Points changed — coefficients would become <0>{0}</0>."
 msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
@@ -4066,7 +4082,6 @@ msgid "Press <0><1/></0> to build a statistic."
 msgstr "Pressione <0><1/></0> para gerar uma estatística."
 
 #: src/components/ExtendedProfileChart.jsx
-#: src/components/PumpFlowCalibration/CustomSection.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
@@ -4565,6 +4580,10 @@ msgstr "Pronta para vaporizar, abra o bico"
 msgid "Rebuild Shot History"
 msgstr "Reconstruir histórico de extrações"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Recalculate coefficients"
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
 msgid "Recent Shots"
@@ -4581,6 +4600,15 @@ msgstr "Motivo de parada registrado"
 #: src/pages/ShotAnalyzer/components/shotChart/constants.js
 msgid "Recording replay..."
 msgstr "Gravando replay..."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Redo"
+msgstr ""
+
+#. placeholder {0}: pointIndexRef.current + 1
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Redoing point {0}."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryRow.jsx
 msgid "Reference shot"
@@ -4756,6 +4784,14 @@ msgstr "Tentar novamente"
 #: src/pages/ShotAnalyzer/components/library/StatusBar.jsx
 msgid "Retry automatic profile search"
 msgstr "Repetir busca automática de perfil"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Review high point"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Review low point"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/analysisTableModel.js
 msgid "REVIEW PHASE {phaseNumber}"
@@ -6128,6 +6164,10 @@ msgstr "A caldeira atingiu a temperatura de extração."
 msgid "The boiler will heat at full power until its temperature inflection is detected, then the SIMC tuning rule derives PID gains. Typically 1–3 minutes depending on machine."
 msgstr "A caldeira aquece em potência máxima até que a inflexão de temperatura seja detectada; em seguida, a regra de sintonia SIMC calcula os ganhos do PID. Normalmente leva de 1 a 3 minutos, dependendo da máquina."
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The calibration points changed — recalculate the coefficients or clear the points."
+msgstr ""
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "The chart is not shown for utility profiles"
 msgstr "O gráfico não é exibido para perfis utilitários"
@@ -6154,10 +6194,6 @@ msgstr "O arquivo não contém um objeto de configurações."
 
 #: src/pages/Settings/PatchNotes.jsx
 msgid "The firmware version is not known yet"
-msgstr ""
-
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "The flow is fit from the shot log over the captured window. Your pressure offset is ignored automatically during each run."
 msgstr ""
 
 #: src/pages/Home/BrewConfirmModal.jsx
@@ -6277,7 +6313,7 @@ msgid "The test was stopped before it finished."
 msgstr "O teste foi interrompido antes de terminar."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "The two measured points behind the coefficients above, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
+msgid "The two measured points behind the coefficients, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6727,6 +6763,11 @@ msgstr "Nome de usuário e senha são obrigatórios"
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Using auto range from current shot selection."
 msgstr "Usando intervalo automático a partir da seleção atual de extrações."
+
+#. placeholder {0}: rp.i + 1
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Using the stored point {0} instead: {bar} bar, {flow} g/s."
+msgstr ""
 
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile tab"

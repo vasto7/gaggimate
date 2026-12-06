@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { machine } from '../../services/ApiService.js';
 import { Trans } from '@lingui/react/macro';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -18,9 +19,6 @@ function fmt(v, digits) {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
 }
 
-// Live system pressure / estimated flow / scale weight / temperature from the
-// status signal (re-renders as telemetry arrives). Pressure is the system frame
-// because the run ignores the offset; temperatures are already offset-corrected.
 function Cell({ value, children }) {
   return (
     <div>
@@ -30,6 +28,9 @@ function Cell({ value, children }) {
   );
 }
 
+// Live system pressure / estimated flow / scale weight / temperature from the
+// status signal (re-renders as telemetry arrives). Pressure is the system frame
+// because the run ignores the offset; temperatures are already offset-corrected.
 function LiveReadout() {
   const s = machine.value?.status || {};
   return (
@@ -121,17 +122,19 @@ function Explanation() {
       </p>
       <p>
         <Trans>
-          The flow is fit from the shot log over the captured window. Your pressure offset is
-          ignored automatically during each run.
+          After each point you can keep it, fall back to the stored value, or redo it. The flow is
+          fit from the shot log over the captured window, and the pressure offset is ignored
+          automatically during each run.
         </Trans>
       </p>
     </div>
   );
 }
 
-// Per-point setup row: Measure / Keep / Enter manually, plus the Measurement Temp (when measuring),
-// the stored point (when keeping), or pressure/flow inputs (when manual). Only editable in IDLE.
-function PointConfig({ i, mode, canKeep, stored, temp, manual, onMode, onTemp, onManual }) {
+// Per-point setup row: Measure or Keep current, plus the Measurement Temp (when measuring) or the
+// stored point (when keeping). To change just one point, set the other to Keep current. Only
+// editable in IDLE. Hand-entry of points lives in Pump Settings, not here.
+function PointConfig({ i, mode, canKeep, stored, temp, onMode, onTemp }) {
   const storedP = stored ? (i === 0 ? stored.p1 : stored.p2) : 0;
   const storedF = stored ? (i === 0 ? stored.f1 : stored.f2) : 0;
   return (
@@ -161,16 +164,6 @@ function PointConfig({ i, mode, canKeep, stored, temp, manual, onMode, onTemp, o
           />
           <Trans>Keep current</Trans>
         </label>
-        <label className='flex items-center gap-1'>
-          <input
-            type='radio'
-            className='radio radio-sm radio-primary'
-            name={`pt-mode-${i}`}
-            checked={mode === 'manual'}
-            onChange={() => onMode(i, 'manual')}
-          />
-          <Trans>Enter manually</Trans>
-        </label>
         {mode === 'measure' && (
           <label className='ml-auto flex items-center gap-2'>
             <span className='text-base-content/70'>
@@ -193,36 +186,6 @@ function PointConfig({ i, mode, canKeep, stored, temp, manual, onMode, onTemp, o
           </span>
         )}
       </div>
-      {mode === 'manual' && (
-        <div className='mt-2 flex flex-wrap items-center gap-3 text-sm'>
-          <label className='flex items-center gap-2'>
-            <span className='text-base-content/70'>
-              <Trans>Pressure</Trans>
-            </span>
-            <input
-              type='number'
-              step='0.001'
-              className='input input-bordered input-sm w-24'
-              value={manual.pressure}
-              onChange={e => onManual(i, 'pressure', e.target.value)}
-            />
-            <span className='text-base-content/60'>bar</span>
-          </label>
-          <label className='flex items-center gap-2'>
-            <span className='text-base-content/70'>
-              <Trans>Flow</Trans>
-            </span>
-            <input
-              type='number'
-              step='0.001'
-              className='input input-bordered input-sm w-24'
-              value={manual.flow}
-              onChange={e => onManual(i, 'flow', e.target.value)}
-            />
-            <span className='text-base-content/60'>g/s</span>
-          </label>
-        </div>
-      )}
     </div>
   );
 }
@@ -252,6 +215,35 @@ function PointBadge({ pointIndex }) {
   );
 }
 
+function ReviewSection({ reviewPoint }) {
+  const { i, pressure, flow, temperature, steady, lowSample } = reviewPoint;
+  return (
+    <div className='border-base-300 rounded-md border p-3'>
+      <div className='mb-2 font-semibold'>
+        {i === 0 ? <Trans>Review low point</Trans> : <Trans>Review high point</Trans>}
+      </div>
+      <div className='bg-base-200 rounded-md p-3 font-mono text-sm'>
+        {pressure.toFixed(2)} bar → {flow.toFixed(3)} g/s
+        {temperature != null ? ` @ ${temperature.toFixed(0)} °C` : ''}
+      </div>
+      {!steady && (
+        <p className='text-warning mt-2 text-xs'>
+          {lowSample ? (
+            <Trans>
+              Low confidence — not much water collected. A redo with more water is safer.
+            </Trans>
+          ) : (
+            <Trans>Flow or pressure drifted during the window — a redo may be more reliable.</Trans>
+          )}
+        </p>
+      )}
+      <p className='text-base-content/60 mt-2 text-xs'>
+        <Trans>Keep this measurement, fall back to the stored value, or redo this point.</Trans>
+      </p>
+    </div>
+  );
+}
+
 function PointResult({ label, point }) {
   return (
     <>
@@ -259,7 +251,6 @@ function PointResult({ label, point }) {
       <div>
         {point.pressure.toFixed(2)} bar → {point.flow.toFixed(3)} g/s{point.kept ? ' ' : ''}
         {point.kept ? <Trans>(kept)</Trans> : null}
-        {point.manual ? <Trans>(entered)</Trans> : null}
       </div>
     </>
   );
@@ -271,12 +262,15 @@ export default function CustomSection({ custom, currentCoeffs }) {
     pointIndex,
     temps,
     pointModes,
-    manualPoints,
     canKeep,
     stored,
+    maxPressure,
     grams,
     measuring,
     measureTarget,
+    reviewPoint,
+    reviewCanKeepCurrent,
+    hasCapture,
     results,
     logs,
     saving,
@@ -284,11 +278,23 @@ export default function CustomSection({ custom, currentCoeffs }) {
     canBegin,
     beginBlockReason,
   } = custom;
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const connected = machine.value?.connected;
   const pct = Math.min(100, Math.round((grams / measureTarget) * 100));
   const targetTemp = temps[pointIndex];
   const curTemp = machine.value?.status?.currentTemperature;
   const tooHot = typeof curTemp === 'number' && curTemp > CUSTOM_MAX_TEMP_C;
+
+  // Cancel guards a captured point: confirm before discarding, straight through when nothing's at risk.
+  const requestCancel = () => {
+    if (hasCapture) setConfirmingCancel(true);
+    else custom.cancel();
+  };
+  const CancelButton = () => (
+    <SecondaryButton onClick={requestCancel}>
+      <Trans>Cancel</Trans>
+    </SecondaryButton>
+  );
 
   return (
     <div>
@@ -296,10 +302,18 @@ export default function CustomSection({ custom, currentCoeffs }) {
         <>
           <Explanation />
           <div className='bg-base-200 rounded-md p-3 text-sm'>
-            <strong>
-              <Trans>Current coefficients:</Trans>
-            </strong>{' '}
-            <span className='font-mono'>{currentCoeffs || '—'}</span>
+            <div>
+              <strong>
+                <Trans>Current coefficients:</Trans>
+              </strong>{' '}
+              <span className='font-mono'>{currentCoeffs || '—'}</span>
+            </div>
+            <div className='text-base-content/70 mt-1'>
+              <Trans>
+                Ceiling: <span className='font-mono'>{maxPressure}</span> bar (set in Pump
+                Parameters)
+              </Trans>
+            </div>
           </div>
           {[0, 1].map(i => (
             <PointConfig
@@ -309,10 +323,8 @@ export default function CustomSection({ custom, currentCoeffs }) {
               canKeep={canKeep[i]}
               stored={stored}
               temp={temps[i]}
-              manual={manualPoints[i]}
               onMode={custom.setPointMode}
               onTemp={custom.setPointTemp}
-              onManual={custom.setPointManual}
             />
           ))}
           <p className='text-base-content/60 text-xs'>
@@ -415,6 +427,8 @@ export default function CustomSection({ custom, currentCoeffs }) {
         </div>
       )}
 
+      {step === STEP.REVIEW && reviewPoint && <ReviewSection reviewPoint={reviewPoint} />}
+
       {step === STEP.DONE && results && (
         <div className='border-base-300 rounded-md border p-3'>
           <div className='mb-2 font-semibold'>
@@ -437,92 +451,119 @@ export default function CustomSection({ custom, currentCoeffs }) {
 
       {logs.length > 0 && <LogPanel logs={logs} />}
 
-      <div className='mt-5 flex justify-end gap-3'>
-        {step === STEP.IDLE && (
-          <PrimaryButton onClick={custom.begin} disabled={!connected || !canBegin}>
-            <Trans>Begin</Trans>
-          </PrimaryButton>
-        )}
-        {step === STEP.WAIT_SCALE && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Cancel</Trans>
+      {confirmingCancel ? (
+        <div className='border-warning/40 bg-warning/10 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3'>
+          <span className='text-sm'>
+            <Trans>Discard the point you've captured and start over?</Trans>
+          </span>
+          <div className='flex gap-3'>
+            <SecondaryButton onClick={() => setConfirmingCancel(false)}>
+              <Trans>Keep going</Trans>
             </SecondaryButton>
-            <PrimaryButton disabled>
-              <FontAwesomeIcon icon={faSpinner} spin />
-              <Trans>Waiting for scale…</Trans>
-            </PrimaryButton>
-          </>
-        )}
-        {step === STEP.HEATING && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Cancel</Trans>
-            </SecondaryButton>
-            <PrimaryButton disabled>
-              <FontAwesomeIcon icon={faSpinner} spin />
-              <Trans>Heating…</Trans>
-            </PrimaryButton>
-          </>
-        )}
-        {step === STEP.READY && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Cancel</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={custom.startPump} disabled={!connected || tooHot}>
-              <Trans>Start pump</Trans>
-            </PrimaryButton>
-          </>
-        )}
-        {step === STEP.PUMPING && !measuring && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Cancel</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={custom.measure}>
-              <Trans>Measure</Trans>
-            </PrimaryButton>
-          </>
-        )}
-        {step === STEP.PUMPING && measuring && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
-              <Trans>Cancel</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={custom.stopAndCapture}>
-              <Trans>Stop now</Trans>
-            </PrimaryButton>
-          </>
-        )}
-        {step === STEP.ANALYZING && (
-          <PrimaryButton disabled>
-            <FontAwesomeIcon icon={faSpinner} spin />
-            <Trans>Analyzing…</Trans>
-          </PrimaryButton>
-        )}
-        {step === STEP.DONE && !saved && (
-          <>
-            <SecondaryButton onClick={custom.cancel}>
+            <PrimaryButton
+              onClick={() => {
+                setConfirmingCancel(false);
+                custom.cancel();
+              }}
+            >
               <Trans>Discard</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={custom.apply} disabled={saving}>
-              {saving && <FontAwesomeIcon icon={faSpinner} spin />}
-              {saving ? <Trans>Saving…</Trans> : <Trans>Save to machine</Trans>}
             </PrimaryButton>
-          </>
-        )}
-        {step === STEP.DONE && saved && (
-          <PrimaryButton onClick={custom.cancel}>
-            <Trans>Done</Trans>
-          </PrimaryButton>
-        )}
-        {step === STEP.ERROR && (
-          <PrimaryButton onClick={custom.cancel}>
-            <Trans>Back</Trans>
-          </PrimaryButton>
-        )}
-      </div>
+          </div>
+        </div>
+      ) : (
+        <div className='mt-5 flex justify-end gap-3'>
+          {step === STEP.IDLE && (
+            <PrimaryButton onClick={custom.begin} disabled={!connected || !canBegin}>
+              <Trans>Begin</Trans>
+            </PrimaryButton>
+          )}
+          {step === STEP.WAIT_SCALE && (
+            <>
+              <CancelButton />
+              <PrimaryButton disabled>
+                <FontAwesomeIcon icon={faSpinner} spin />
+                <Trans>Waiting for scale…</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.HEATING && (
+            <>
+              <CancelButton />
+              <PrimaryButton disabled>
+                <FontAwesomeIcon icon={faSpinner} spin />
+                <Trans>Heating…</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.READY && (
+            <>
+              <CancelButton />
+              <PrimaryButton onClick={custom.startPump} disabled={!connected || tooHot}>
+                <Trans>Start pump</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.PUMPING && !measuring && (
+            <>
+              <CancelButton />
+              <PrimaryButton onClick={custom.measure}>
+                <Trans>Measure</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.PUMPING && measuring && (
+            <>
+              <CancelButton />
+              <PrimaryButton onClick={custom.stopAndCapture}>
+                <Trans>Stop now</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.ANALYZING && (
+            <PrimaryButton disabled>
+              <FontAwesomeIcon icon={faSpinner} spin />
+              <Trans>Analyzing…</Trans>
+            </PrimaryButton>
+          )}
+          {step === STEP.REVIEW && (
+            <>
+              <CancelButton />
+              <SecondaryButton onClick={custom.reviewRedo}>
+                <Trans>Redo</Trans>
+              </SecondaryButton>
+              {reviewCanKeepCurrent && (
+                <SecondaryButton onClick={custom.reviewKeepCurrent}>
+                  <Trans>Keep current</Trans>
+                </SecondaryButton>
+              )}
+              <PrimaryButton onClick={custom.acceptMeasured}>
+                <Trans>Keep measured</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.DONE && !saved && (
+            <>
+              <SecondaryButton onClick={requestCancel}>
+                <Trans>Discard</Trans>
+              </SecondaryButton>
+              <PrimaryButton onClick={custom.apply} disabled={saving}>
+                {saving && <FontAwesomeIcon icon={faSpinner} spin />}
+                {saving ? <Trans>Saving…</Trans> : <Trans>Save to machine</Trans>}
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.DONE && saved && (
+            <PrimaryButton onClick={custom.cancel}>
+              <Trans>Done</Trans>
+            </PrimaryButton>
+          )}
+          {step === STEP.ERROR && (
+            <PrimaryButton onClick={custom.cancel}>
+              <Trans>Back</Trans>
+            </PrimaryButton>
+          )}
+        </div>
+      )}
     </div>
   );
 }
