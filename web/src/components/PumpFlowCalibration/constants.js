@@ -21,10 +21,14 @@ export const SLOG_FETCH_DELAY_MS = 1000;
 // "Custom pressures" mode (Mode 2): the user captures two points by hand while
 // the pump runs under pressure control at a safe ceiling.
 export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // live-grams poll also auto-stops after this if no flow
-export const CUSTOM_MEASURE_GRAMS = 50; // grams in the measurement window (the last N g before pump stop)
-export const CUSTOM_SETTLE_GRAMS = 15; // collect this much PAST the target before auto-stopping, so the
-// window (the last CUSTOM_MEASURE_GRAMS) sits past the initial ramp while the user settles pressure
-export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety: stop and capture whatever's collected by now
+// Per-point measurement window (grams collected from the Measure press to the auto-stop, and the
+// window the fit reads: the last N g before the pump stops). The low point runs at high flow so we
+// take more water; the high point runs at low flow, so 50 g keeps the run from dragging on. Both sit
+// above CUSTOM_MIN_GRAMS so neither is flagged low-confidence.
+export const CUSTOM_MEASURE_GRAMS_LOW = 65; // point 1 (low pressure / high flow)
+export const CUSTOM_MEASURE_GRAMS_HIGH = 50; // point 2 (high pressure / low flow)
+export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety after Measure: stop and capture whatever's collected
+export const CUSTOM_SETTLE_CAP_MS = 180 * 1000; // safety before Measure: stop the pump if it runs unattended
 export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
 export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence
 export const CUSTOM_SPLIT_HALF_TOL = 0.03; // first/second-half flow must agree within this fraction
@@ -39,8 +43,8 @@ export const CUSTOM_MAX_PRESSURE_BAR = 15;
 // keep it under ~95 C on the wand path (water flashes to steam above that).
 // Temperatures are already offset-corrected on screen and in the status.
 export const CUSTOM_DEFAULT_TEMP_C = 25;
-export const CUSTOM_TEMP_TOLERANCE_C = 2; // "at temperature" band
-export const CUSTOM_TEMP_STABLE_MS = 10 * 1000; // must hold within band this long after heating up
+export const CUSTOM_TEMP_TOLERANCE_C = 5; // "at temperature" band when heating up (matches the brew preheat feel)
+export const CUSTOM_TEMP_STABLE_MS = 3 * 1000; // hold within the band this long so it can't fire mid-ramp
 export const CUSTOM_TEMP_WATCH_MS = 500; // temperature poll interval while heating
 export const CUSTOM_WAND_HOT_WARN_C = 93; // suggest running water to cool below the steam-flash point
 // Hard refusal: above this, water flashes to steam on the way out (e.g. right

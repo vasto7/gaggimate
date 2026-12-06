@@ -19,12 +19,7 @@ export default function ModeSelector({ mode, setMode, disabled }) {
     {
       id: CAL_MODE.CUSTOM,
       title: <Trans>Custom pressures</Trans>,
-      desc: (
-        <Trans>
-          The pump runs at full power; dial any two pressures you choose and capture each when it is
-          steady.
-        </Trans>
-      ),
+      desc: <Trans>Calibrate at two pressures you pick, instead of 1 and 9 bar.</Trans>,
     },
   ];
 

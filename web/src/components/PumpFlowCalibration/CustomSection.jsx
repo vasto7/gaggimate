@@ -2,13 +2,15 @@ import { machine } from '../../services/ApiService.js';
 import { Trans } from '@lingui/react/macro';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
+import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
 import {
   CUSTOM_MAX_TEMP_C,
-  CUSTOM_MEASURE_GRAMS,
-  CUSTOM_SETTLE_GRAMS,
+  CUSTOM_MEASURE_GRAMS_HIGH,
+  CUSTOM_MEASURE_GRAMS_LOW,
+  CUSTOM_TEMP_TOLERANCE_C,
   CUSTOM_WAND_HOT_WARN_C,
 } from './constants.js';
 
@@ -48,49 +50,88 @@ function LiveReadout() {
   );
 }
 
-function Explanation({ maxPressure }) {
+// Two-gate readiness strip: tells the user exactly what's holding the pump — the scale not yet
+// paired, or the temperature not yet reached — instead of a silent wait.
+function ReadyRow({ ok, children }) {
+  return (
+    <div className='flex items-center gap-2'>
+      {ok ? (
+        <FontAwesomeIcon icon={faCheck} className='text-success' />
+      ) : (
+        <FontAwesomeIcon icon={faSpinner} spin className='text-base-content/50' />
+      )}
+      <span className={ok ? '' : 'text-base-content/70'}>{children}</span>
+    </div>
+  );
+}
+
+function ReadinessStrip({ targetTemp }) {
+  const s = machine.value?.status || {};
+  const scaleOk = Boolean(s.bluetoothConnected);
+  const cur = s.currentTemperature;
+  const tempOk = typeof cur === 'number' && cur >= targetTemp - CUSTOM_TEMP_TOLERANCE_C;
+  return (
+    <div className='bg-base-200 mb-3 space-y-1 rounded-md p-3 text-sm'>
+      <ReadyRow ok={scaleOk}>
+        {scaleOk ? <Trans>Scale — connected</Trans> : <Trans>Scale — waiting to pair</Trans>}
+      </ReadyRow>
+      <ReadyRow ok={tempOk}>
+        {tempOk ? (
+          <Trans>
+            Temperature — at {fmt(cur, 0)} °C (set {targetTemp} °C)
+          </Trans>
+        ) : (
+          <Trans>
+            Temperature — heating {fmt(cur, 0)} → {targetTemp} °C
+          </Trans>
+        )}
+      </ReadyRow>
+    </div>
+  );
+}
+
+function Explanation() {
   return (
     <div className='text-base-content/70 mb-3 space-y-2 text-sm'>
       <p>
         <Trans>
           Custom pressures calibrates at two pressures you pick, instead of 1 and 9 bar. The pump
-          runs under pressure control at a ceiling ({maxPressure} bar), and the restriction you fit
+          runs under pressure control at a ceiling (15 bar default), and the restriction you fit
           sets where it sits below that.
         </Trans>
       </p>
       <p>
         <Trans>
-          Connect your Bluetooth scale and place it with a cup under the outlet before you start, and
-          keep it connected through the run — the measurement reads the scale.
+          Connect your Bluetooth scale and place it with a cup under the outlet before you start,
+          and keep it connected through the run — the measurement reads the scale.
         </Trans>
       </p>
       <p>
         <Trans>
-          <strong>Low point</strong> — with an empty group head (empty or naked portafilter), press
-          Start pump, set the pressure, and let it collect; it auto-captures after about{' '}
-          {CUSTOM_MEASURE_GRAMS + CUSTOM_SETTLE_GRAMS} g, or press Stop &amp; capture once it's
-          steady.
+          <strong>Low point</strong> — with an empty group head (empty or naked portafilter), Start
+          pump, set the pressure, press Measure, and it auto-captures (about{' '}
+          {CUSTOM_MEASURE_GRAMS_LOW} g).
         </Trans>
       </p>
       <p>
         <Trans>
           <strong>High point</strong> — raise the pressure with a restriction (a pressurized basket,
-          or throttle the steam wand), then do the same.
+          or throttle the steam wand), then do the same (about {CUSTOM_MEASURE_GRAMS_HIGH} g).
         </Trans>
       </p>
       <p>
         <Trans>
-          The flow is fit from the shot log over the last {CUSTOM_MEASURE_GRAMS} g before the pump
-          stops. Your pressure offset is ignored automatically during each run.
+          The flow is fit from the shot log over the captured window. Your pressure offset is
+          ignored automatically during each run.
         </Trans>
       </p>
     </div>
   );
 }
 
-// Per-point setup row: Measure vs Keep, plus the temperature (when measuring) or the stored point
-// (when keeping). Only editable in IDLE.
-function PointConfig({ i, mode, canKeep, stored, temp, onMode, onTemp }) {
+// Per-point setup row: Measure / Keep / Enter manually, plus the Measurement Temp (when measuring),
+// the stored point (when keeping), or pressure/flow inputs (when manual). Only editable in IDLE.
+function PointConfig({ i, mode, canKeep, stored, temp, manual, onMode, onTemp, onManual }) {
   const storedP = stored ? (i === 0 ? stored.p1 : stored.p2) : 0;
   const storedF = stored ? (i === 0 ? stored.f1 : stored.f2) : 0;
   return (
@@ -120,10 +161,20 @@ function PointConfig({ i, mode, canKeep, stored, temp, onMode, onTemp }) {
           />
           <Trans>Keep current</Trans>
         </label>
-        {mode === 'measure' ? (
+        <label className='flex items-center gap-1'>
+          <input
+            type='radio'
+            className='radio radio-sm radio-primary'
+            name={`pt-mode-${i}`}
+            checked={mode === 'manual'}
+            onChange={() => onMode(i, 'manual')}
+          />
+          <Trans>Enter manually</Trans>
+        </label>
+        {mode === 'measure' && (
           <label className='ml-auto flex items-center gap-2'>
             <span className='text-base-content/70'>
-              <Trans>Temp</Trans>
+              <Trans>Measurement Temp</Trans>
             </span>
             <input
               type='number'
@@ -135,12 +186,43 @@ function PointConfig({ i, mode, canKeep, stored, temp, onMode, onTemp }) {
             />
             <span className='text-base-content/60'>°C</span>
           </label>
-        ) : (
+        )}
+        {mode === 'keep' && (
           <span className='text-base-content/70 ml-auto font-mono text-xs'>
             {storedF > 0 ? `${storedP.toFixed(3)} bar → ${storedF.toFixed(3)} g/s` : '—'}
           </span>
         )}
       </div>
+      {mode === 'manual' && (
+        <div className='mt-2 flex flex-wrap items-center gap-3 text-sm'>
+          <label className='flex items-center gap-2'>
+            <span className='text-base-content/70'>
+              <Trans>Pressure</Trans>
+            </span>
+            <input
+              type='number'
+              step='0.001'
+              className='input input-bordered input-sm w-24'
+              value={manual.pressure}
+              onChange={e => onManual(i, 'pressure', e.target.value)}
+            />
+            <span className='text-base-content/60'>bar</span>
+          </label>
+          <label className='flex items-center gap-2'>
+            <span className='text-base-content/70'>
+              <Trans>Flow</Trans>
+            </span>
+            <input
+              type='number'
+              step='0.001'
+              className='input input-bordered input-sm w-24'
+              value={manual.flow}
+              onChange={e => onManual(i, 'flow', e.target.value)}
+            />
+            <span className='text-base-content/60'>g/s</span>
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -161,7 +243,11 @@ function HotHint() {
 function PointBadge({ pointIndex }) {
   return (
     <div className='text-sm font-semibold'>
-      {pointIndex === 0 ? <Trans>Point 1 — low pressure</Trans> : <Trans>Point 2 — high pressure</Trans>}
+      {pointIndex === 0 ? (
+        <Trans>Point 1 — low pressure</Trans>
+      ) : (
+        <Trans>Point 2 — high pressure</Trans>
+      )}
     </div>
   );
 }
@@ -173,27 +259,42 @@ function PointResult({ label, point }) {
       <div>
         {point.pressure.toFixed(2)} bar → {point.flow.toFixed(3)} g/s{point.kept ? ' ' : ''}
         {point.kept ? <Trans>(kept)</Trans> : null}
+        {point.manual ? <Trans>(entered)</Trans> : null}
       </div>
     </>
   );
 }
 
 export default function CustomSection({ custom, currentCoeffs }) {
-  const { step, pointIndex, temps, pointModes, canKeep, stored, maxPressure, grams, results, logs, saving, saved } =
-    custom;
+  const {
+    step,
+    pointIndex,
+    temps,
+    pointModes,
+    manualPoints,
+    canKeep,
+    stored,
+    grams,
+    measuring,
+    measureTarget,
+    results,
+    logs,
+    saving,
+    saved,
+    canBegin,
+    beginBlockReason,
+  } = custom;
   const connected = machine.value?.connected;
-  const captureTarget = CUSTOM_MEASURE_GRAMS + CUSTOM_SETTLE_GRAMS;
-  const pct = Math.min(100, Math.round((grams / captureTarget) * 100));
+  const pct = Math.min(100, Math.round((grams / measureTarget) * 100));
   const targetTemp = temps[pointIndex];
   const curTemp = machine.value?.status?.currentTemperature;
   const tooHot = typeof curTemp === 'number' && curTemp > CUSTOM_MAX_TEMP_C;
-  const bothKept = pointModes[0] === 'keep' && pointModes[1] === 'keep';
 
   return (
     <div>
       {step === STEP.IDLE && (
         <>
-          <Explanation maxPressure={maxPressure} />
+          <Explanation />
           <div className='bg-base-200 rounded-md p-3 text-sm'>
             <strong>
               <Trans>Current coefficients:</Trans>
@@ -208,33 +309,45 @@ export default function CustomSection({ custom, currentCoeffs }) {
               canKeep={canKeep[i]}
               stored={stored}
               temp={temps[i]}
+              manual={manualPoints[i]}
               onMode={custom.setPointMode}
               onTemp={custom.setPointTemp}
+              onManual={custom.setPointManual}
             />
           ))}
           <p className='text-base-content/60 text-xs'>
             <Trans>
-              25 °C means "don't actively heat" — the machine runs at whatever it's warmed to. Raise
-              a point to have the heater hold that temperature; keep it under ~95 °C on the wand.
+              If Measurement Temp is below the current water temperature, the water won't heat — the
+              machine runs at whatever it's warmed to. Set it higher to have the heater hold that
+              temperature; keep it under ~95 °C on the wand.
             </Trans>
           </p>
-          {bothKept && (
-            <p className='text-error mt-1 text-xs'>
-              <Trans>At least one point must be measured.</Trans>
-            </p>
+          {!canBegin && beginBlockReason && (
+            <p className='text-error mt-1 text-xs'>{beginBlockReason}</p>
           )}
         </>
+      )}
+
+      {step === STEP.WAIT_SCALE && (
+        <div className='border-base-300 rounded-md border p-3'>
+          <PointBadge pointIndex={pointIndex} />
+          <ReadinessStrip targetTemp={targetTemp} />
+          <p className='text-base-content/70 text-sm'>
+            <Trans>
+              The machine is awake. Pair your Bluetooth scale now — the run starts on its own once
+              the scale is connected.
+            </Trans>
+          </p>
+        </div>
       )}
 
       {step === STEP.HEATING && (
         <div className='border-base-300 rounded-md border p-3'>
           <PointBadge pointIndex={pointIndex} />
+          <ReadinessStrip targetTemp={targetTemp} />
           <LiveReadout />
           <p className='text-base-content/70 text-sm'>
-            <Trans>
-              Heating to {targetTemp} °C (now {fmt(curTemp, 0)} °C)… Start pump unlocks once it's
-              there.
-            </Trans>
+            <Trans>Heating to {targetTemp} °C… Start pump unlocks once it's there.</Trans>
           </p>
           <HotHint />
         </div>
@@ -246,6 +359,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
 
           {step === STEP.READY && (
             <>
+              <ReadinessStrip targetTemp={targetTemp} />
               <p className='text-base-content/70 mt-1 text-sm'>
                 {pointIndex === 0 ? (
                   <Trans>Fit an empty group head, then press Start pump.</Trans>
@@ -268,20 +382,26 @@ export default function CustomSection({ custom, currentCoeffs }) {
 
           {(step === STEP.PUMPING || step === STEP.ANALYZING) && <LiveReadout />}
 
-          {step === STEP.PUMPING && (
+          {step === STEP.PUMPING && !measuring && (
+            <p className='text-base-content/70 mt-2 text-sm'>
+              <Trans>
+                Pump running. Set your pressure and let it steady, then press Measure to capture the
+                window.
+              </Trans>
+            </p>
+          )}
+
+          {step === STEP.PUMPING && measuring && (
             <div className='mt-2'>
               <p className='text-base-content/70 text-sm'>
-                <Trans>
-                  Pump running. Set your pressure and let it collect; press Stop &amp; capture once
-                  it's steady (it auto-captures too).
-                </Trans>
+                <Trans>Measuring — hold the pressure steady until it captures.</Trans>
               </p>
               <div className='bg-base-300 mt-2 h-2 w-full overflow-hidden rounded'>
                 <div className='bg-primary h-2' style={{ width: `${pct}%` }} />
               </div>
               <p className='text-base-content/60 mt-1 text-xs'>
                 <Trans>
-                  Collected {grams.toFixed(1)} g (auto-captures ~{captureTarget} g)
+                  Collected {grams.toFixed(1)} of {measureTarget} g
                 </Trans>
               </p>
             </div>
@@ -319,9 +439,20 @@ export default function CustomSection({ custom, currentCoeffs }) {
 
       <div className='mt-5 flex justify-end gap-3'>
         {step === STEP.IDLE && (
-          <PrimaryButton onClick={custom.begin} disabled={!connected || bothKept}>
+          <PrimaryButton onClick={custom.begin} disabled={!connected || !canBegin}>
             <Trans>Begin</Trans>
           </PrimaryButton>
+        )}
+        {step === STEP.WAIT_SCALE && (
+          <>
+            <SecondaryButton onClick={custom.cancel}>
+              <Trans>Cancel</Trans>
+            </SecondaryButton>
+            <PrimaryButton disabled>
+              <FontAwesomeIcon icon={faSpinner} spin />
+              <Trans>Waiting for scale…</Trans>
+            </PrimaryButton>
+          </>
         )}
         {step === STEP.HEATING && (
           <>
@@ -344,13 +475,23 @@ export default function CustomSection({ custom, currentCoeffs }) {
             </PrimaryButton>
           </>
         )}
-        {step === STEP.PUMPING && (
+        {step === STEP.PUMPING && !measuring && (
+          <>
+            <SecondaryButton onClick={custom.cancel}>
+              <Trans>Cancel</Trans>
+            </SecondaryButton>
+            <PrimaryButton onClick={custom.measure}>
+              <Trans>Measure</Trans>
+            </PrimaryButton>
+          </>
+        )}
+        {step === STEP.PUMPING && measuring && (
           <>
             <SecondaryButton onClick={custom.cancel}>
               <Trans>Cancel</Trans>
             </SecondaryButton>
             <PrimaryButton onClick={custom.stopAndCapture}>
-              <Trans>Stop &amp; capture</Trans>
+              <Trans>Stop now</Trans>
             </PrimaryButton>
           </>
         )}

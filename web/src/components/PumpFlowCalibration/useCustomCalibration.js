@@ -1,7 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '@lingui/core/macro';
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
-import { analyzeCustomWindow, fitTwoPointCoeffs, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
+import {
+  analyzeCustomWindow,
+  fitTwoPointCoeffs,
+  parseCoeffs,
+} from '../../utils/pumpFlowCalibration.js';
 import { fetchAndParseShot, fetchShotIndex, getSettings, postSettings } from './api.js';
 import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID } from './profile.js';
 import {
@@ -9,11 +13,12 @@ import {
   CUSTOM_MAX_PRESSURE_BAR,
   CUSTOM_MAX_TEMP_C,
   CUSTOM_MEASURE_CAP_MS,
-  CUSTOM_MEASURE_GRAMS,
+  CUSTOM_MEASURE_GRAMS_HIGH,
+  CUSTOM_MEASURE_GRAMS_LOW,
   CUSTOM_MIN_GRAMS,
   CUSTOM_PRESSURE_TREND_TOL,
   CUSTOM_SAMPLE_INTERVAL_MS,
-  CUSTOM_SETTLE_GRAMS,
+  CUSTOM_SETTLE_CAP_MS,
   CUSTOM_SPLIT_HALF_TOL,
   CUSTOM_TEMP_STABLE_MS,
   CUSTOM_TEMP_TOLERANCE_C,
@@ -26,20 +31,30 @@ import {
 
 // Interactive "Custom pressures" calibration (Mode 2). The profile runs under pressure control at a
 // (settable) ceiling: the restriction the user fits keeps the pump saturated at 100% duty below it,
-// where the measured flow is the capacity. Each point is a short logged brew; after the pump stops
-// we fetch the shot log and fit flow as the least-squares slope of weight vs time over the last
-// ~50 g window (see analyzeCustomWindow), rather than sampling live over the websocket. The offset
-// is suppressed by the profile flag (ignorePressureOffset), so nothing is written to settings.
-// Either point can instead be "kept" — reused from the stored calibration points without a run.
+// where the measured flow is the capacity. Each measured point is a short logged brew — the user
+// dials the pressure, presses Measure, and the tool collects a per-point amount of water and auto-
+// stops; after the pump stops we fetch the shot log and fit flow as the least-squares slope of weight
+// vs time over that window (see analyzeCustomWindow). The offset is suppressed by the profile flag
+// (ignorePressureOffset), so nothing is written to settings. A point can instead be "kept" (reused
+// from the stored calibration) or "entered manually" (the user types a pressure/flow they measured
+// elsewhere) — either skips the pump for that point. If neither point needs measuring, the whole run
+// skips waking the machine, the scale, and the pump, and just fits the supplied numbers.
 export const STEP = Object.freeze({
   IDLE: 'idle', // before Begin
+  WAIT_SCALE: 'wait-scale', // machine woken, waiting for the Bluetooth scale to pair
   HEATING: 'heating', // profile selected, waiting to reach a point's temperature
   READY: 'ready', // at temperature, waiting for Start pump for the current point
-  PUMPING: 'pumping', // pump running, collecting water; user presses Stop & capture
+  PUMPING: 'pumping', // pump running — settling, then (after Measure) collecting the window
   ANALYZING: 'analyzing', // pump stopped, fetching the shot log and fitting the window
   DONE: 'done', // both points resolved, fit ready to apply
   ERROR: 'error',
 });
+
+// Per-point measurement window (grams): the low point runs fast so we take more water; the high
+// point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second).
+function measureTargetFor(i) {
+  return i === 0 ? CUSTOM_MEASURE_GRAMS_LOW : CUSTOM_MEASURE_GRAMS_HIGH;
+}
 
 function makeGeoModel(currentCoeffs) {
   try {
@@ -61,17 +76,45 @@ function storedPointFor(stored, i) {
   return null;
 }
 
+// A point built from hand-entered pressure/flow for index i, or null if the inputs aren't valid.
+// Temperature is not entered by hand (it only exists so the machine heats for a measured point), so
+// a manual point carries none and is saved as 0 ("no measurement temp on record").
+function manualPointFor(manual, i) {
+  const m = manual?.[i];
+  if (!m) return null;
+  const p = Number.parseFloat(m.pressure);
+  const f = Number.parseFloat(m.flow);
+  if (Number.isFinite(p) && p > 0 && Number.isFinite(f) && f > 0) {
+    return { pressure: p, flow: f, temperature: null, kept: false, manual: true };
+  }
+  return null;
+}
+
+// Whether point i can be resolved given its mode: measured (always), kept (stored point exists), or
+// manual (valid hand-entered numbers).
+function pointResolvable(mode, storedSnap, manual, i) {
+  if (mode === 'measure') return true;
+  if (mode === 'manual') return Boolean(manualPointFor(manual, i));
+  if (mode === 'keep') return Boolean(storedPointFor(storedSnap, i));
+  return false;
+}
+
 export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const apiService = useContext(ApiServiceContext);
 
   const [step, setStep] = useState(STEP.IDLE);
   const [pointIndex, setPointIndex] = useState(0); // 0 = low, 1 = high
   const [temps, setTemps] = useState([CUSTOM_DEFAULT_TEMP_C, CUSTOM_DEFAULT_TEMP_C]);
-  const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
+  const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep' | 'manual'
+  const [manualPoints, setManualPoints] = useState([
+    { pressure: '', flow: '' },
+    { pressure: '', flow: '' },
+  ]);
   const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
   const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
   const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
   const [grams, setGrams] = useState(0); // live progress while pumping
+  const [measuring, setMeasuring] = useState(false); // true once Measure is pressed (window collecting)
   const [results, setResults] = useState(null);
   const [logs, setLogs] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -81,18 +124,27 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const sessionRef = useRef(false);
   const prevProfileRef = useRef(null);
   const pointsRef = useRef([]);
+  const pointIndexRef = useRef(0);
   const modesRef = useRef(['measure', 'measure']);
+  const tempsRef = useRef([CUSTOM_DEFAULT_TEMP_C, CUSTOM_DEFAULT_TEMP_C]);
+  const manualRef = useRef([
+    { pressure: '', flow: '' },
+    { pressure: '', flow: '' },
+  ]);
   const storedRef = useRef(null);
   const maxPressureRef = useRef(CUSTOM_MAX_PRESSURE_BAR);
   const startWeightRef = useRef(0);
   const monitorRef = useRef(null); // live-grams poll while pumping
-  const capTimerRef = useRef(null); // safety auto-stop timer
+  const settleTimerRef = useRef(null); // safety auto-stop before Measure is pressed
+  const capTimerRef = useRef(null); // safety auto-stop after Measure
   const tempWatchRef = useRef(null);
   const tempStableSinceRef = useRef(null);
+  const scaleWatchRef = useRef(null); // poll for the scale to pair after waking the machine
 
   // Run/capture bookkeeping.
   const preIdsRef = useRef(new Set());
   const pumpingRef = useRef(false);
+  const measuringRef = useRef(false);
   const capturingRef = useRef(false);
   const stopRef = useRef(null);
   const proceedRef = useRef(null);
@@ -107,7 +159,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   }, []);
 
   const clearLiveTimers = useCallback(() => {
-    for (const ref of [monitorRef, capTimerRef, tempWatchRef]) {
+    for (const ref of [monitorRef, settleTimerRef, capTimerRef, tempWatchRef, scaleWatchRef]) {
       if (ref.current) {
         clearTimeout(ref.current);
         clearInterval(ref.current);
@@ -140,6 +192,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     detachListeners();
     stopPump();
     pumpingRef.current = false;
+    measuringRef.current = false;
     if (prevProfileRef.current && apiService) {
       try {
         await apiService.request({ tp: 'req:profiles:select', id: prevProfileRef.current });
@@ -228,14 +281,14 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         pushLog(t`Analyzing run #${shotId}...`);
         const shot = await fetchAndParseShot(shotId, msg => pushLog(msg, 'warn'));
         const geoModel = makeGeoModel(currentCoeffs);
+        const i = pointsRef.current.length;
         const r = analyzeCustomWindow(shot.samples, {
-          targetGrams: CUSTOM_MEASURE_GRAMS,
+          targetGrams: measureTargetFor(i),
           geoModel,
           minGrams: CUSTOM_MIN_GRAMS,
           splitHalfTol: CUSTOM_SPLIT_HALF_TOL,
           pressureTrendTol: CUSTOM_PRESSURE_TREND_TOL,
         });
-        const i = pointsRef.current.length;
         const label = i === 0 ? t`low point` : t`high point`;
         const bar = r.pressure.toFixed(2);
         const flow = r.flow.toFixed(3);
@@ -244,9 +297,15 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         if (!r.steady) {
           if (r.lowSample) {
             const g = r.grams.toFixed(0);
-            pushLog(t`Only ${g} g collected — low confidence. Consider a redo with more water.`, 'warn');
+            pushLog(
+              t`Only ${g} g collected — low confidence. Consider a redo with more water.`,
+              'warn',
+            );
           } else {
-            pushLog(t`Flow or pressure drifted during the window — less reliable. Consider a redo.`, 'warn');
+            pushLog(
+              t`Flow or pressure drifted during the window — less reliable. Consider a redo.`,
+              'warn',
+            );
           }
         }
         pointsRef.current = [
@@ -274,6 +333,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     if (!pumpingRef.current || capturingRef.current) return;
     capturingRef.current = true;
     pumpingRef.current = false;
+    measuringRef.current = false;
+    setMeasuring(false);
     clearLiveTimers();
     stopPump();
     captureFromLog(preIdsRef.current);
@@ -283,7 +344,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   // Select the profile at a point's temperature and wait (one-sided) until hot enough.
   const prepPoint = useCallback(
     async i => {
-      const target = temps[i];
+      const target = tempsRef.current[i];
       pushLog(t`Preparing point ${i + 1} (target ${target} °C)...`);
       await apiService.request({
         tp: 'req:profiles:save',
@@ -314,10 +375,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         }
       }, CUSTOM_TEMP_WATCH_MS);
     },
-    [apiService, temps, pushLog],
+    [apiService, pushLog],
   );
 
-  // Drive the point sequence: resolve kept points immediately, hand measured points to the UI.
+  // Drive the point sequence: resolve kept/manual points immediately, hand measured points to the UI.
   const proceed = useCallback(
     async i => {
       if (i >= 2) {
@@ -339,8 +400,11 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         return;
       }
       setPointIndex(i);
+      pointIndexRef.current = i;
       setGrams(0);
-      if (modesRef.current[i] === 'keep') {
+      setMeasuring(false);
+      const mode = modesRef.current[i];
+      if (mode === 'keep') {
         const kept = storedPointFor(storedRef.current, i);
         if (!kept) {
           await fail(t`No stored point to keep for point ${i + 1}. Set it to Measure.`);
@@ -348,8 +412,25 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         }
         const bar = kept.pressure.toFixed(2);
         const flow = kept.flow.toFixed(3);
-        pushLog(t`Keeping point ${i + 1}: ${bar} bar, ${flow} g/s (from stored calibration).`, 'ok');
+        pushLog(
+          t`Keeping point ${i + 1}: ${bar} bar, ${flow} g/s (from stored calibration).`,
+          'ok',
+        );
         pointsRef.current = [...pointsRef.current, kept];
+        setPoints(pointsRef.current);
+        await proceed(i + 1);
+        return;
+      }
+      if (mode === 'manual') {
+        const entered = manualPointFor(manualRef.current, i);
+        if (!entered) {
+          await fail(t`Enter a pressure and flow for point ${i + 1}.`);
+          return;
+        }
+        const bar = entered.pressure.toFixed(2);
+        const flow = entered.flow.toFixed(3);
+        pushLog(t`Point ${i + 1} entered by hand: ${bar} bar, ${flow} g/s.`, 'ok');
+        pointsRef.current = [...pointsRef.current, entered];
         setPoints(pointsRef.current);
         await proceed(i + 1);
         return;
@@ -363,32 +444,66 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const begin = useCallback(async () => {
     if (!apiService || sessionRef.current) return;
     try {
-      const status = machine.value?.status || {};
-      if (!status.bluetoothConnected) {
-        throw new Error(t`Connect a Bluetooth scale first — the measurement reads the scale.`);
-      }
-      if (modesRef.current[0] === 'keep' && modesRef.current[1] === 'keep') {
-        throw new Error(t`At least one point must be measured.`);
-      }
+      const modes = modesRef.current;
       await loadStored();
       for (const i of [0, 1]) {
-        if (modesRef.current[i] === 'keep' && !storedPointFor(storedRef.current, i)) {
-          throw new Error(t`No stored point to keep for point ${i + 1}. Set it to Measure.`);
+        if (!pointResolvable(modes[i], storedRef.current, manualRef.current, i)) {
+          if (modes[i] === 'keep') {
+            throw new Error(
+              t`No stored point to keep for point ${i + 1}. Measure it or enter it by hand.`,
+            );
+          }
+          throw new Error(t`Enter a pressure and flow for point ${i + 1}.`);
         }
       }
-      const prev = status.selectedProfileId;
-      if (prev && prev !== CUSTOM_CALIBRATION_PROFILE_ID) prevProfileRef.current = prev;
 
       pointsRef.current = [];
       setPoints([]);
       setResults(null);
       setSaved(false);
       sessionRef.current = true;
-      await proceed(0);
+
+      const needMeasure = modes[0] === 'measure' || modes[1] === 'measure';
+      if (!needMeasure) {
+        // Nothing to pump — resolve both points from stored/manual numbers and fit.
+        await proceed(0);
+        return;
+      }
+
+      // Measuring: remember the user's profile, wake the machine out of standby into the calibration
+      // profile (so the Bluetooth scale can pair and the boiler holds the measurement temp instead of
+      // heating hard), then wait for the scale before running any point.
+      const status = machine.value?.status || {};
+      const prev = status.selectedProfileId;
+      if (prev && prev !== CUSTOM_CALIBRATION_PROFILE_ID) prevProfileRef.current = prev;
+
+      const firstMeasured = modes[0] === 'measure' ? 0 : 1;
+      const wakeTemp = tempsRef.current[firstMeasured];
+      pushLog(t`Waking the machine...`);
+      await apiService.request({
+        tp: 'req:profiles:save',
+        profile: customCalProfile(wakeTemp, maxPressureRef.current),
+      });
+      await apiService.request({ tp: 'req:profiles:select', id: CUSTOM_CALIBRATION_PROFILE_ID });
+      apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+
+      if (machine.value?.status?.bluetoothConnected) {
+        await proceed(0);
+        return;
+      }
+      pushLog(t`Waiting for your Bluetooth scale to connect...`);
+      setStep(STEP.WAIT_SCALE);
+      scaleWatchRef.current = setInterval(() => {
+        if (machine.value?.status?.bluetoothConnected) {
+          clearInterval(scaleWatchRef.current);
+          scaleWatchRef.current = null;
+          proceed(0);
+        }
+      }, CUSTOM_TEMP_WATCH_MS);
     } catch (e) {
       await fail(e.message);
     }
-  }, [apiService, loadStored, proceed, fail]);
+  }, [apiService, loadStored, proceed, pushLog, fail]);
 
   const startPump = useCallback(async () => {
     if (!apiService || step !== STEP.READY) return;
@@ -402,7 +517,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       return;
     }
     const label = pointIndex === 0 ? t`low point` : t`high point`;
-    pushLog(t`Running the pump for the ${label}. Set your pressure and let it collect; then Stop & capture.`);
+    pushLog(
+      t`Running the pump for the ${label}. Set your pressure, then press Measure to capture.`,
+    );
 
     const before = await fetchShotIndex();
     const preIds = new Set(before.map(e => e.id));
@@ -416,25 +533,57 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     apiService.send({ tp: 'req:process:activate', ignoreWarnings: true });
     capturingRef.current = false;
     pumpingRef.current = true;
+    measuringRef.current = false;
+    setMeasuring(false);
     setStep(STEP.PUMPING);
 
+    // Settle phase: show accumulating water, but don't capture until the user presses Measure. A
+    // generous safety stops the pump if it's left running unattended before Measure.
     startWeightRef.current = machine.value?.status?.currentWeight || 0;
     setGrams(0);
     monitorRef.current = setInterval(() => {
       const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
       setGrams(got > 0 ? got : 0);
-      if (got >= CUSTOM_MEASURE_GRAMS + CUSTOM_SETTLE_GRAMS) stopRef.current?.();
+    }, CUSTOM_SAMPLE_INTERVAL_MS);
+    settleTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_SETTLE_CAP_MS);
+  }, [apiService, step, pointIndex, pushLog, listen]);
+
+  // User has dialed the pressure and it's steady: start the measurement window. Reset the grams
+  // baseline here so progress counts from the Measure press, collect the per-point target, then stop.
+  const measure = useCallback(() => {
+    if (!pumpingRef.current || measuringRef.current || capturingRef.current) return;
+    measuringRef.current = true;
+    setMeasuring(true);
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (monitorRef.current) {
+      clearInterval(monitorRef.current);
+      monitorRef.current = null;
+    }
+    const target = measureTargetFor(pointIndexRef.current);
+    const label = pointIndexRef.current === 0 ? t`low point` : t`high point`;
+    pushLog(t`Measuring the ${label}: collecting ${target} g...`);
+    startWeightRef.current = machine.value?.status?.currentWeight || 0;
+    setGrams(0);
+    monitorRef.current = setInterval(() => {
+      const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
+      setGrams(got > 0 ? got : 0);
+      if (got >= target) stopRef.current?.();
     }, CUSTOM_SAMPLE_INTERVAL_MS);
     capTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_MEASURE_CAP_MS);
-  }, [apiService, step, pointIndex, pushLog, listen]);
+  }, [pushLog]);
 
   const cancel = useCallback(async () => {
     await endSession();
     setStep(STEP.IDLE);
     setPointIndex(0);
+    pointIndexRef.current = 0;
     pointsRef.current = [];
     setPoints([]);
     setGrams(0);
+    setMeasuring(false);
     setResults(null);
     setSaved(false);
     setSaving(false);
@@ -473,6 +622,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     setTemps(prev => {
       const next = [...prev];
       next[i] = value;
+      tempsRef.current = next;
       return next;
     });
   }, []);
@@ -482,6 +632,15 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       const next = [...prev];
       next[i] = mode;
       modesRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const setPointManual = useCallback((i, field, value) => {
+    setManualPoints(prev => {
+      const next = prev.map(p => ({ ...p }));
+      next[i][field] = value;
+      manualRef.current = next;
       return next;
     });
   }, []);
@@ -502,25 +661,49 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const busy = step !== STEP.IDLE && step !== STEP.DONE && step !== STEP.ERROR;
   const canKeep = [Boolean(storedPointFor(stored, 0)), Boolean(storedPointFor(stored, 1))];
 
+  // Why Begin can't go yet (shown inline next to the button), or null when it can.
+  let beginBlockReason = null;
+  if (!machine.value?.connected) {
+    beginBlockReason = t`Not connected to the machine.`;
+  } else {
+    for (const i of [0, 1]) {
+      if (!pointResolvable(pointModes[i], stored, manualPoints, i)) {
+        beginBlockReason =
+          pointModes[i] === 'keep'
+            ? t`Point ${i + 1} has no stored value — measure it or enter it by hand.`
+            : t`Enter a pressure and flow for point ${i + 1}.`;
+        break;
+      }
+    }
+  }
+  const canBegin = beginBlockReason === null;
+
   return {
     step,
     pointIndex,
     temps,
     pointModes,
+    manualPoints,
     canKeep,
     stored,
     maxPressure,
     points,
     grams,
+    measuring,
     results,
     logs,
     saving,
     saved,
     busy,
+    canBegin,
+    beginBlockReason,
+    measureTarget: measureTargetFor(pointIndex),
     setPointTemp,
     setPointMode,
+    setPointManual,
     begin,
     startPump,
+    measure,
     stopAndCapture,
     cancel,
     reset: cancel,
