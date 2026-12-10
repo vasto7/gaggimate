@@ -53,27 +53,16 @@ export const STEP = Object.freeze({
 
 // Per-point measurement window (grams): the low point runs fast so we take more water; the high
 // point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second). The
-// user may override the defaults; values are persisted per-browser (localStorage) and clamped to the
-// CUSTOM_MIN_GRAMS floor, below which the window is too short for the flow fit to be reliable.
-const MEASURE_GRAMS_STORAGE_KEY = 'pumpCalMeasureGrams';
+// values are a machine setting (pumpCalMeasureGramsLow/High), edited in Pump Parameters and loaded
+// here; a missing/invalid value falls back to the default. The firmware floors them at its own
+// minimum; we clamp here too so the UI never shows a sub-floor value.
 function defaultMeasureGrams(i) {
   return i === 0 ? CUSTOM_MEASURE_GRAMS_LOW : CUSTOM_MEASURE_GRAMS_HIGH;
 }
 function clampMeasureGrams(v, i) {
   const n = Math.round(Number(v));
-  if (!Number.isFinite(n)) return defaultMeasureGrams(i);
+  if (!Number.isFinite(n) || n <= 0) return defaultMeasureGrams(i);
   return Math.max(CUSTOM_MIN_GRAMS, n);
-}
-function loadMeasureGrams() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(MEASURE_GRAMS_STORAGE_KEY) || 'null');
-    if (Array.isArray(raw) && raw.length === 2) {
-      return [clampMeasureGrams(raw[0], 0), clampMeasureGrams(raw[1], 1)];
-    }
-  } catch {
-    /* ignore malformed storage */
-  }
-  return [defaultMeasureGrams(0), defaultMeasureGrams(1)];
 }
 
 function makeGeoModel(currentCoeffs) {
@@ -112,7 +101,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
   const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
   const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
-  const [measureGrams, setMeasureGramsState] = useState(loadMeasureGrams); // [low, high] measurement volumes
+  const [measureGrams, setMeasureGramsState] = useState([
+    defaultMeasureGrams(0),
+    defaultMeasureGrams(1),
+  ]); // [low, high] measurement volumes, loaded from settings
   const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
   const [grams, setGrams] = useState(0); // live progress while pumping
   const [measuring, setMeasuring] = useState(false); // true once Measure is pressed (window collecting)
@@ -242,6 +234,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         setMaxPressure(mp);
         maxPressureRef.current = mp;
       }
+      const mg = [clampMeasureGrams(s.pumpCalMeasureGramsLow, 0), clampMeasureGrams(s.pumpCalMeasureGramsHigh, 1)];
+      setMeasureGramsState(mg);
+      measureGramsRef.current = mg;
       return snap;
     } catch {
       return storedRef.current;
@@ -688,20 +683,6 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     });
   }, []);
 
-  // Commit a measurement-volume override (clamped to the floor) and persist it per-browser.
-  const setMeasureGrams = useCallback((i, value) => {
-    setMeasureGramsState(prev => {
-      const next = [...prev];
-      next[i] = clampMeasureGrams(value, i);
-      measureGramsRef.current = next;
-      try {
-        localStorage.setItem(MEASURE_GRAMS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* storage unavailable — keep the in-memory value */
-      }
-      return next;
-    });
-  }, []);
 
   const setPointMode = useCallback((i, mode) => {
     setPointModes(prev => {
@@ -765,8 +746,6 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     canBegin,
     beginBlockReason,
     measureTarget: measureGrams[pointIndex],
-    measureGrams,
-    setMeasureGrams,
     reviewCanKeepCurrent: reviewPoint ? Boolean(storedPointFor(stored, reviewPoint.i)) : false,
     setPointTemp,
     setPointMode,

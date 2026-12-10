@@ -3193,8 +3193,12 @@ msgstr ""
 msgid "Measurement Temp"
 msgstr ""
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Measurement volume (g)"
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Measurement volume (high point)"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Measurement volume (low point)"
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6987,8 +6991,12 @@ msgstr "Pulsante acqua"
 msgid "Water Button Behavior"
 msgstr "Comportamento pulsante acqua"
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Water collected at the high point before the pump stops (default 50, minimum 40)."
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
 msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx

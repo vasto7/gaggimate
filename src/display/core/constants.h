@@ -53,6 +53,9 @@ constexpr float DEFAULT_PUMP_CAL_T2 = 0.0f;   // high-point measured temperature
 // User-settable pressure-control ceiling for a Custom calibration run (bar). Plain default; not
 // derived from the sensor rating.
 constexpr float DEFAULT_PUMP_CAL_MAX_PRESSURE = 15.0f;
+constexpr int DEFAULT_PUMP_CAL_MEASURE_GRAMS_LOW = 65;  // low-point measurement volume (g)
+constexpr int DEFAULT_PUMP_CAL_MEASURE_GRAMS_HIGH = 50; // high-point measurement volume (g)
+constexpr int MIN_PUMP_CAL_MEASURE_GRAMS = 40;          // floor: below this the window is too short for a reliable flow fit
 constexpr char DEFAULT_MDNS_NAME[] = "gaggimate";
 constexpr char DEFAULT_OTA_CHANNEL[] = "latest";
 constexpr char DEFAULT_TIMEZONE[] = "Europe/Rome";

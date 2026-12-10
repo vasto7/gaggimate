@@ -3189,9 +3189,13 @@ msgstr "Measured flow was not positive — redo this point."
 msgid "Measurement Temp"
 msgstr "Measurement Temp"
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Measurement volume (g)"
-msgstr "Measurement volume (g)"
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Measurement volume (high point)"
+msgstr "Measurement volume (high point)"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Measurement volume (low point)"
+msgstr "Measurement volume (low point)"
 
 #: src/utils/pumpFlowCalibration.js
 msgid "Measurement window too short — let more water through before stopping."
@@ -6983,9 +6987,13 @@ msgstr "Water button"
 msgid "Water Button Behavior"
 msgstr "Water Button Behavior"
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
-msgstr "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Water collected at the high point before the pump stops (default 50, minimum 40)."
+msgstr "Water collected at the high point before the pump stops (default 50, minimum 40)."
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+msgstr "Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Water drawn"

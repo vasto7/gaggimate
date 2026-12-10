@@ -226,6 +226,8 @@ class Settings {
     float getPumpCalT1() const { return pumpCalT1.get(); }
     float getPumpCalT2() const { return pumpCalT2.get(); }
     float getPumpCalMaxPressure() const { return pumpCalMaxPressure.get(); }
+    int getPumpCalMeasureGramsLow() const { return pumpCalMeasureGramsLow.get(); }
+    int getPumpCalMeasureGramsHigh() const { return pumpCalMeasureGramsHigh.get(); }
     float getPressureScaling() const { return pressureScaling.get(); }
     float getScaleFactor1() const { return scaleFactor1.get(); }
     float getScaleFactor2() const { return scaleFactor2.get(); }
@@ -410,6 +412,8 @@ class Settings {
     void setPumpCalT1(float t1);
     void setPumpCalT2(float t2);
     void setPumpCalMaxPressure(float pressure);
+    void setPumpCalMeasureGramsLow(int grams);
+    void setPumpCalMeasureGramsHigh(int grams);
     void setPressureScaling(float pressure_scaling);
     void setScaleFactors(float scale_factor_1, float scale_factor_2);
     void setHardwareScaleConfiguration(uint16_t sample_rate_sps, float idle_alpha, float active_alpha);
@@ -683,6 +687,9 @@ class Settings {
     Property<float> pumpCalT1{registry, "pct1", DEFAULT_PUMP_CAL_T1};
     Property<float> pumpCalT2{registry, "pct2", DEFAULT_PUMP_CAL_T2};
     Property<float> pumpCalMaxPressure{registry, "pcmx", DEFAULT_PUMP_CAL_MAX_PRESSURE};
+    // Per-point measurement volume (g) for Custom pressures mode; floored in the setters.
+    Property<int> pumpCalMeasureGramsLow{registry, "pcgl", DEFAULT_PUMP_CAL_MEASURE_GRAMS_LOW};
+    Property<int> pumpCalMeasureGramsHigh{registry, "pcgh", DEFAULT_PUMP_CAL_MEASURE_GRAMS_HIGH};
     Property<float> commutationGain{registry, "p_cm", DEFAULT_COMMUTATION_GAIN};
     Property<float> convergenceGain{registry, "p_cv", DEFAULT_CONVERGENCE_GAIN};
     Property<float> integralGain{registry, "p_ig", DEFAULT_INTEGRAL_GAIN};

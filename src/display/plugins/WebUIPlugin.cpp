@@ -582,6 +582,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setPumpCalT2(request->arg("pumpCalT2").toFloat());
             if (request->hasArg("pumpCalMaxPressure"))
                 settings->setPumpCalMaxPressure(request->arg("pumpCalMaxPressure").toFloat());
+            if (request->hasArg("pumpCalMeasureGramsLow"))
+                settings->setPumpCalMeasureGramsLow(request->arg("pumpCalMeasureGramsLow").toInt());
+            if (request->hasArg("pumpCalMeasureGramsHigh"))
+                settings->setPumpCalMeasureGramsHigh(request->arg("pumpCalMeasureGramsHigh").toInt());
             // Hand-editing the coefficients invalidates any stored points (they described the old
             // coefficients); a calibration run posts new points and keeps them.
             if (shouldClearPumpCalPoints(pumpCalCoeffsChanged, pumpCalPointsPosted, pumpCalStored, pumpCalPosted)) {
@@ -871,6 +875,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["pumpCalT1"] = String(settings.getPumpCalT1(), 3);
     doc["pumpCalT2"] = String(settings.getPumpCalT2(), 3);
     doc["pumpCalMaxPressure"] = String(settings.getPumpCalMaxPressure(), 3);
+    doc["pumpCalMeasureGramsLow"] = settings.getPumpCalMeasureGramsLow();
+    doc["pumpCalMeasureGramsHigh"] = settings.getPumpCalMeasureGramsHigh();
     doc["pressureScaling"] = String(settings.getPressureScaling());
     doc["scaleFactor1"] = settings.getScaleFactor1();
     doc["scaleFactor2"] = settings.getScaleFactor2();

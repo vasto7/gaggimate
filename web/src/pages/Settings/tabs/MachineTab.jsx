@@ -786,6 +786,48 @@ export function MachineTab({ formData, onChange, setField, profiles = [], pumpMo
                     />
                   </InputGroupField>
                 )}
+                {pressureAvailable.value && (
+                  <InputGroupField
+                    label={t`Measurement volume (low point)`}
+                    htmlFor='pumpCalMeasureGramsLow'
+                    unit='g'
+                    helpText={t`Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty.`}
+                    noMargin
+                  >
+                    <input
+                      id='pumpCalMeasureGramsLow'
+                      name='pumpCalMeasureGramsLow'
+                      type='number'
+                      step='5'
+                      min='40'
+                      className='grow'
+                      placeholder='65'
+                      value={formData.pumpCalMeasureGramsLow}
+                      onChange={onChange('pumpCalMeasureGramsLow')}
+                    />
+                  </InputGroupField>
+                )}
+                {pressureAvailable.value && (
+                  <InputGroupField
+                    label={t`Measurement volume (high point)`}
+                    htmlFor='pumpCalMeasureGramsHigh'
+                    unit='g'
+                    helpText={t`Water collected at the high point before the pump stops (default 50, minimum 40).`}
+                    noMargin
+                  >
+                    <input
+                      id='pumpCalMeasureGramsHigh'
+                      name='pumpCalMeasureGramsHigh'
+                      type='number'
+                      step='5'
+                      min='40'
+                      className='grow'
+                      placeholder='50'
+                      value={formData.pumpCalMeasureGramsHigh}
+                      onChange={onChange('pumpCalMeasureGramsHigh')}
+                    />
+                  </InputGroupField>
+                )}
                 {pressureAvailable.value && !formData.pressureOffsetFlowDerived && (
                   <InputGroupField
                     label={t`Pressure Offset`}
