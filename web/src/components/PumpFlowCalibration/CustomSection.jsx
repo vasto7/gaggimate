@@ -11,6 +11,7 @@ import {
   CUSTOM_MAX_TEMP_C,
   CUSTOM_MEASURE_GRAMS_HIGH,
   CUSTOM_MEASURE_GRAMS_LOW,
+  CUSTOM_MIN_GRAMS,
   CUSTOM_TEMP_TOLERANCE_C,
   CUSTOM_WAND_HOT_WARN_C,
 } from './constants.js';
@@ -216,7 +217,8 @@ function PointBadge({ pointIndex }) {
 }
 
 function ReviewSection({ reviewPoint }) {
-  const { i, pressure, flow, temperature, steady, lowSample } = reviewPoint;
+  const { i, pressure, flow, temperature, steady, lowSample, dutyRatio } = reviewPoint;
+  const dutyPct = dutyRatio != null ? Math.round(dutyRatio * 100) : null;
   return (
     <div className='border-base-300 rounded-md border p-3'>
       <div className='mb-2 font-semibold'>
@@ -233,7 +235,25 @@ function ReviewSection({ reviewPoint }) {
               Low confidence — not much water collected. A redo with more water is safer.
             </Trans>
           ) : (
-            <Trans>Flow or pressure drifted during the window — a redo may be more reliable.</Trans>
+            <Trans>
+              The flow was not steady across the window (temperature or pressure not fully settled) —
+              a redo may be more reliable.
+            </Trans>
+          )}
+        </p>
+      )}
+      {dutyPct != null && dutyPct < 85 && (
+        <p className='text-base-content/70 mt-2 text-xs'>
+          {dutyPct < 40 ? (
+            <Trans>
+              Measured at {dutyPct}% duty cycle — capacity is extrapolated to full duty and the
+              estimate is noisy at low duty. Re-measure with reduced restriction for a reliable point.
+            </Trans>
+          ) : (
+            <Trans>
+              Measured at {dutyPct}% duty cycle — capacity extrapolated to full duty; a measurement
+              near full duty has lower measurement uncertainty.
+            </Trans>
           )}
         </p>
       )}
@@ -265,6 +285,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
     canKeep,
     stored,
     maxPressure,
+    measureGrams,
     grams,
     measuring,
     measureTarget,
@@ -327,6 +348,46 @@ export default function CustomSection({ custom, currentCoeffs }) {
               onTemp={custom.setPointTemp}
             />
           ))}
+          <div className='bg-base-200 mt-2 rounded-md p-3 text-sm'>
+            <div className='mb-1 font-medium'>
+              <Trans>Measurement volume (g)</Trans>
+            </div>
+            <div className='flex gap-4'>
+              <label className='flex items-center gap-2'>
+                <span className='text-base-content/70'>
+                  <Trans>Low point</Trans>
+                </span>
+                <input
+                  type='number'
+                  min={CUSTOM_MIN_GRAMS}
+                  step='5'
+                  className='input input-bordered input-sm w-20'
+                  value={measureGrams[0]}
+                  onInput={e => custom.setMeasureGrams(0, e.currentTarget.value)}
+                />
+              </label>
+              <label className='flex items-center gap-2'>
+                <span className='text-base-content/70'>
+                  <Trans>High point</Trans>
+                </span>
+                <input
+                  type='number'
+                  min={CUSTOM_MIN_GRAMS}
+                  step='5'
+                  className='input input-bordered input-sm w-20'
+                  value={measureGrams[1]}
+                  onInput={e => custom.setMeasureGrams(1, e.currentTarget.value)}
+                />
+              </label>
+            </div>
+            <p className='text-base-content/60 mt-1 text-xs'>
+              <Trans>
+                Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower
+                it to reduce temperature drift during the measurement; raise it to lower measurement
+                uncertainty.
+              </Trans>
+            </p>
+          </div>
           <p className='text-base-content/60 text-xs'>
             <Trans>
               If Measurement Temp is below the current water temperature, the water won't heat — the

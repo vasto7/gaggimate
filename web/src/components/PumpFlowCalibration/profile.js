@@ -113,7 +113,11 @@ export function customCalProfile(tempC, pressureBar) {
     ignorePressureOffset: true,
     phases: [
       {
-        name: 'Measure',
+        // Named for what the pump is doing across the whole run (holding pressure),
+        // not "Measure": the measurement is the last-N-grams window the fit selects
+        // after the user presses Measure, not the whole phase. Labeling the ramp
+        // "Measure" was misleading in the shot log.
+        name: 'Running',
         phase: 'brew',
         valve: 0,
         // Firmware-enforced run cap: 45 s pre-capture + 75 s measurement + a

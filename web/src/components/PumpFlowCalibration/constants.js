@@ -25,14 +25,23 @@ export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // live-grams poll also auto-stop
 // window the fit reads: the last N g before the pump stops). The low point runs at high flow so we
 // take more water; the high point runs at low flow, so 50 g keeps the run from dragging on. Both sit
 // above CUSTOM_MIN_GRAMS so neither is flagged low-confidence.
+// Defaults for the per-point measurement volume. The user may override these in Pump settings
+// (clamped at CUSTOM_MIN_GRAMS); these are the values used when nothing is stored.
 export const CUSTOM_MEASURE_GRAMS_LOW = 65; // point 1 (low pressure / high flow)
 export const CUSTOM_MEASURE_GRAMS_HIGH = 50; // point 2 (high pressure / low flow)
 export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety after Measure: stop and capture whatever's collected
 export const CUSTOM_SETTLE_CAP_MS = 180 * 1000; // safety before Measure: stop the pump if it runs unattended
 export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
-export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence
-export const CUSTOM_SPLIT_HALF_TOL = 0.03; // first/second-half flow must agree within this fraction
-export const CUSTOM_PRESSURE_TREND_TOL = 0.2; // max pressure drift (bar) across the window
+export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence; also the settable-volume floor
+// Flow steadiness is the real gate: the first/second-half flow (least-squares slope of each half)
+// must agree within this fraction. 6% clears the scale-quantization floor (a clean capture reads
+// ~3% from 0.1 g steps) while catching a real drift like a mid-window temperature crash (~8%).
+export const CUSTOM_SPLIT_HALF_TOL = 0.06;
+// Pressure trend is a loose coordinate guard, not the gate: the least-squares pressure trend across
+// the window, as a fraction of mean pressure, must stay under this. Relative (not a flat bar value)
+// so it isn't over-tight at the low point, where mean pressure is small. Catches a window that leaked
+// into the pressure ramp; flow steadiness catches everything else.
+export const CUSTOM_PRESSURE_TREND_TOL = 0.04;
 // Fallback pressure-control ceiling when the machine has no stored pumpCalMaxPressure (the default
 // is 15 bar; the setting is user-editable). The run holds the pump against this ceiling; below it
 // the restriction the user fits keeps the pump saturated at 100% duty for the measurement.

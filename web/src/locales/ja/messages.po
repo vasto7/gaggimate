@@ -2230,17 +2230,13 @@ msgstr "ポンプ100%時の流量"
 msgid "Flow below"
 msgstr "流量が次より下"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Flow drifted {pct}% across the window — temperature or restriction was not steady. Consider a redo."
+msgstr ""
+
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Flow Limit"
 msgstr "流量制限"
-
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Flow or pressure drifted during the window — a redo may be more reliable."
-msgstr ""
-
-#: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Flow or pressure drifted during the window — less reliable. Consider a redo."
-msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
@@ -3165,6 +3161,22 @@ msgstr "最大ポンプ出力（0 - 1）"
 msgid "Measure"
 msgstr ""
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measured at {dutyPct}% duty cycle — capacity extrapolated to full duty; a measurement near full duty has lower measurement uncertainty."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measured at {dutyPct}% duty cycle — capacity is extrapolated to full duty and the estimate is noisy at low duty. Re-measure with reduced restriction for a reliable point."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Measured at {dutyPct}% duty cycle; capacity extrapolated to 100% duty. A measurement at or near full duty has lower measurement uncertainty."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Measured at {dutyPct}% duty cycle. The extrapolation to full-duty capacity scales measurement noise by 1/duty, and the duty estimate itself becomes unreliable at low duty. Re-measure with reduced restriction so the pump operates at or near 100% duty."
+msgstr ""
+
 #: src/utils/pumpFlowCalibration.js
 msgid "Measured flow must be positive at both points."
 msgstr ""
@@ -3175,6 +3187,10 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Measurement Temp"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measurement volume (g)"
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -4120,6 +4136,10 @@ msgstr "圧力制御"
 msgid "Pressure did not drop after opening the 3-way valve. Check the valve and its wiring."
 msgstr "三方弁を開いても圧力が下がりませんでした。バルブとその配線を確認してください。"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Pressure drifted across the window — the measurement may have started before pressure settled. Consider a redo."
+msgstr ""
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Pressure in bar"
@@ -4776,6 +4796,10 @@ msgstr "再試行"
 #: src/pages/ShotAnalyzer/components/library/StatusBar.jsx
 msgid "Retry automatic profile search"
 msgstr "プロファイルの自動検索を再試行"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Revert"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Review high point"
@@ -6188,6 +6212,10 @@ msgstr "ファイルに設定オブジェクトが含まれていません。"
 msgid "The firmware version is not known yet"
 msgstr "ファームウェアのバージョンはまだ不明です"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "The flow was not steady across the window (temperature or pressure not fully settled) — a redo may be more reliable."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "現在有効な警告:"
@@ -6248,6 +6276,11 @@ msgstr "このショットの記録後にプロファイルが更新された可
 msgid "The profile's dose is saved to the shot history."
 msgstr "プロファイルのドーズがショット履歴に保存されます。"
 
+#. placeholder {0}: live.pumpModelCoeffs
+#: src/pages/Settings/index.jsx
+msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+msgstr ""
+
 #: src/utils/pumpFlowCalibration.js
 msgid "The pump run was too short to measure."
 msgstr ""
@@ -6304,12 +6337,12 @@ msgstr "温度センサーが無効な値を返しました。熱電対とその
 msgid "The test was stopped before it finished."
 msgstr "テストは完了前に停止されました。"
 
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "The two measured points behind the coefficients, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
+#: src/utils/pumpFlowCalibration.js
+msgid "The two calibration points are too close: {lo} bar and {hi} bar are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
 msgstr ""
 
-#: src/utils/pumpFlowCalibration.js
-msgid "The two pressures are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The two measured points behind the coefficients, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
 msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -6597,6 +6630,10 @@ msgstr "ショットの固定を解除"
 #: src/pages/ShotHistory/index.jsx
 msgid "Unrated Only"
 msgstr "未評価のみ"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Unsaved changes to the pump model."
+msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Unsupported date expression. Use DD.MM.YYYY, optional HH:MM, or h-7d."
@@ -6945,6 +6982,10 @@ msgstr "給湯ボタン"
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Water Button Behavior"
 msgstr "給湯ボタンの動作"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Water drawn"

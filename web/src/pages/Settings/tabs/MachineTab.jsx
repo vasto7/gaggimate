@@ -337,10 +337,31 @@ function pumpModelState(formData) {
 // current" in the Custom calibration. Editing a point marks the coefficients stale and blocks the
 // save (via the coefficients input's custom validity) until you Recalculate or clear the points.
 // Hand-editing the coefficients clears the points, since they'd no longer describe them.
-function PumpModelFields({ formData, onChange, setField }) {
+const PUMP_MODEL_FIELD_KEYS = [
+  'pumpModelCoeffs',
+  'pumpCalP1',
+  'pumpCalF1',
+  'pumpCalT1',
+  'pumpCalP2',
+  'pumpCalF2',
+  'pumpCalT2',
+];
+
+function PumpModelFields({ formData, onChange, setField, pumpModelSnapshot = null }) {
   const { t } = useLingui();
   const coeffsRef = useRef(null);
   const state = pumpModelState(formData);
+  // The block differs from what was loaded (or last saved): offer a Revert so a change can be undone
+  // without abandoning the whole Settings form (and so an accidental edit can't be saved blindly).
+  const changedFromSnapshot =
+    pumpModelSnapshot != null &&
+    PUMP_MODEL_FIELD_KEYS.some(
+      k => String(formData[k] ?? '') !== String(pumpModelSnapshot[k] ?? ''),
+    );
+  const revertPumpModel = () => {
+    if (!pumpModelSnapshot) return;
+    for (const k of PUMP_MODEL_FIELD_KEYS) setField(k, pumpModelSnapshot[k]);
+  };
 
   useEffect(() => {
     const el = coeffsRef.current;
@@ -422,6 +443,17 @@ function PumpModelFields({ formData, onChange, setField }) {
         {pointRow(t`Low`, 'pumpCalP1', 'pumpCalF1', 'pumpCalT1')}
         {pointRow(t`High`, 'pumpCalP2', 'pumpCalF2', 'pumpCalT2')}
       </div>
+
+      {changedFromSnapshot && (
+        <div className='mt-3 flex items-center justify-between gap-2 text-sm'>
+          <span className='text-base-content/60'>
+            <Trans>Unsaved changes to the pump model.</Trans>
+          </span>
+          <button type='button' className='btn btn-ghost btn-sm' onClick={revertPumpModel}>
+            <Trans>Revert</Trans>
+          </button>
+        </div>
+      )}
 
       {state.status === 'stale' && (
         <div className='border-warning/40 bg-warning/10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm'>
@@ -513,7 +545,7 @@ function TankDistanceField({ id, label, value, error, onChange, onUseCurrent }) 
   );
 }
 
-export function MachineTab({ formData, onChange, setField, profiles = [] }) {
+export function MachineTab({ formData, onChange, setField, profiles = [], pumpModelSnapshot = null }) {
   const { t } = useLingui();
   const apiService = useContext(ApiServiceContext);
   const [steamPumpDraft, setSteamPumpDraft] = useState(null);
@@ -727,7 +759,12 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
             <fieldset disabled={!!formData.machineProfileSelection} className='mt-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
                 <div className='md:col-span-2'>
-                  <PumpModelFields formData={formData} onChange={onChange} setField={setField} />
+                  <PumpModelFields
+                    formData={formData}
+                    onChange={onChange}
+                    setField={setField}
+                    pumpModelSnapshot={pumpModelSnapshot}
+                  />
                 </div>
                 {pressureAvailable.value && (
                   <InputGroupField

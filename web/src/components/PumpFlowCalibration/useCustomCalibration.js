@@ -52,9 +52,28 @@ export const STEP = Object.freeze({
 });
 
 // Per-point measurement window (grams): the low point runs fast so we take more water; the high
-// point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second).
-function measureTargetFor(i) {
+// point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second). The
+// user may override the defaults; values are persisted per-browser (localStorage) and clamped to the
+// CUSTOM_MIN_GRAMS floor, below which the window is too short for the flow fit to be reliable.
+const MEASURE_GRAMS_STORAGE_KEY = 'pumpCalMeasureGrams';
+function defaultMeasureGrams(i) {
   return i === 0 ? CUSTOM_MEASURE_GRAMS_LOW : CUSTOM_MEASURE_GRAMS_HIGH;
+}
+function clampMeasureGrams(v, i) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return defaultMeasureGrams(i);
+  return Math.max(CUSTOM_MIN_GRAMS, n);
+}
+function loadMeasureGrams() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MEASURE_GRAMS_STORAGE_KEY) || 'null');
+    if (Array.isArray(raw) && raw.length === 2) {
+      return [clampMeasureGrams(raw[0], 0), clampMeasureGrams(raw[1], 1)];
+    }
+  } catch {
+    /* ignore malformed storage */
+  }
+  return [defaultMeasureGrams(0), defaultMeasureGrams(1)];
 }
 
 function makeGeoModel(currentCoeffs) {
@@ -93,6 +112,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
   const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
   const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
+  const [measureGrams, setMeasureGramsState] = useState(loadMeasureGrams); // [low, high] measurement volumes
   const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
   const [grams, setGrams] = useState(0); // live progress while pumping
   const [measuring, setMeasuring] = useState(false); // true once Measure is pressed (window collecting)
@@ -111,6 +131,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const tempsRef = useRef([CUSTOM_DEFAULT_TEMP_C, CUSTOM_DEFAULT_TEMP_C]);
   const storedRef = useRef(null);
   const maxPressureRef = useRef(CUSTOM_MAX_PRESSURE_BAR);
+  const measureGramsRef = useRef(measureGrams);
   const reviewPointRef = useRef(null);
   const startWeightRef = useRef(0);
   const monitorRef = useRef(null); // live-grams poll while pumping
@@ -262,7 +283,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         const geoModel = makeGeoModel(currentCoeffs);
         const i = pointsRef.current.length;
         const r = analyzeCustomWindow(shot.samples, {
-          targetGrams: measureTargetFor(i),
+          targetGrams: measureGramsRef.current[i],
           geoModel,
           minGrams: CUSTOM_MIN_GRAMS,
           splitHalfTol: CUSTOM_SPLIT_HALF_TOL,
@@ -280,10 +301,31 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
               t`Only ${g} g collected — low confidence. Consider a redo with more water.`,
               'warn',
             );
+          } else if (r.splitHalfDelta > CUSTOM_SPLIT_HALF_TOL) {
+            const pct = (r.splitHalfDelta * 100).toFixed(0);
+            pushLog(
+              t`Flow drifted ${pct}% across the window — temperature or restriction was not steady. Consider a redo.`,
+              'warn',
+            );
           } else {
             pushLog(
-              t`Flow or pressure drifted during the window — less reliable. Consider a redo.`,
+              t`Pressure drifted across the window — the measurement may have started before pressure settled. Consider a redo.`,
               'warn',
+            );
+          }
+        }
+        // Duty advisory (not a gate): a throttled point is a valid, model-free capacity measurement,
+        // just lower precision. Surface it without rejecting the point.
+        if (r.dutyRatio !== null && r.dutyRatio < 0.85) {
+          const dutyPct = (r.dutyRatio * 100).toFixed(0);
+          if (r.dutyRatio < 0.4) {
+            pushLog(
+              t`Measured at ${dutyPct}% duty cycle. The extrapolation to full-duty capacity scales measurement noise by 1/duty, and the duty estimate itself becomes unreliable at low duty. Re-measure with reduced restriction so the pump operates at or near 100% duty.`,
+              'warn',
+            );
+          } else {
+            pushLog(
+              t`Measured at ${dutyPct}% duty cycle; capacity extrapolated to 100% duty. A measurement at or near full duty has lower measurement uncertainty.`,
             );
           }
         }
@@ -529,7 +571,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       clearInterval(monitorRef.current);
       monitorRef.current = null;
     }
-    const target = measureTargetFor(pointIndexRef.current);
+    const target = measureGramsRef.current[pointIndexRef.current];
     const label = pointIndexRef.current === 0 ? t`low point` : t`high point`;
     pushLog(t`Measuring the ${label}: collecting ${target} g...`);
     startWeightRef.current = machine.value?.status?.currentWeight || 0;
@@ -646,6 +688,21 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     });
   }, []);
 
+  // Commit a measurement-volume override (clamped to the floor) and persist it per-browser.
+  const setMeasureGrams = useCallback((i, value) => {
+    setMeasureGramsState(prev => {
+      const next = [...prev];
+      next[i] = clampMeasureGrams(value, i);
+      measureGramsRef.current = next;
+      try {
+        localStorage.setItem(MEASURE_GRAMS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* storage unavailable — keep the in-memory value */
+      }
+      return next;
+    });
+  }, []);
+
   const setPointMode = useCallback((i, mode) => {
     setPointModes(prev => {
       const next = [...prev];
@@ -707,7 +764,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     hasCapture,
     canBegin,
     beginBlockReason,
-    measureTarget: measureTargetFor(pointIndex),
+    measureTarget: measureGrams[pointIndex],
+    measureGrams,
+    setMeasureGrams,
     reviewCanKeepCurrent: reviewPoint ? Boolean(storedPointFor(stored, reviewPoint.i)) : false,
     setPointTemp,
     setPointMode,

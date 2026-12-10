@@ -74,8 +74,10 @@ export function fitTwoPointCoeffs(pLow, fLow, pHigh, fHigh) {
   }
   if (Math.abs(pHigh - pLow) < 1) {
     const span = Math.abs(pHigh - pLow).toFixed(2);
+    const lo = pLow.toFixed(2);
+    const hi = pHigh.toFixed(2);
     throw new Error(
-      t`The two pressures are only ${span} bar apart. Pick points at least ~1 bar apart (wider is better).`,
+      t`The two calibration points are too close: ${lo} bar and ${hi} bar are only ${span} bar apart. Pick points at least ~1 bar apart (wider is better).`,
     );
   }
   const slope = (fHigh - fLow) / (pHigh - pLow);
@@ -110,7 +112,7 @@ export function parseCoeffs(raw) {
 // dropout, no weight, un-fittable window); returns `steady`/`lowSample` flags for soft ones.
 export function analyzeCustomWindow(
   samples,
-  { targetGrams, geoModel, minGrams = 40, splitHalfTol = 0.03, pressureTrendTol = 0.2 } = {},
+  { targetGrams, geoModel, minGrams = 40, splitHalfTol = 0.06, pressureTrendTol = 0.04 } = {},
 ) {
   if (!Array.isArray(samples) || samples.length < 2) {
     throw new Error(t`The shot log has too few samples to measure.`);
@@ -170,23 +172,44 @@ export function analyzeCustomWindow(
   const ctVals = win.map(s => s.ct).filter(v => Number.isFinite(v));
   const temperature = ctVals.length ? ctVals.reduce((a, b) => a + b, 0) / ctVals.length : null;
 
-  // Steadiness: compare flow in the first vs second half of the window (integrated weight smooths
-  // the pump's pulsing, so a steady point is near-linear), and reject a real pressure trend.
-  const mid = Math.floor(win.length / 2);
-  const halfFlow = h => {
-    const a = h[0];
-    const b = h[h.length - 1];
-    const dt = (b.t - a.t) / 1000;
-    return dt > 0 ? (b.v - a.v) / dt : NaN;
+  // Steadiness. Flow steadiness is the gate: compare the flow in the first vs second half of the
+  // window, each as a least-squares slope of weight over that half (integrated weight smooths the
+  // pump's pulsing, so a steady point is near-linear; a least-squares half-slope also averages the
+  // 0.1 g scale quantization down, unlike a two-point endpoint slope). A monotonic drift — e.g. a
+  // mid-window temperature crash dragging the flow down — shows up here; quantization noise does not.
+  const lsFlow = pts => {
+    const k = pts.length;
+    if (k < 2) return NaN;
+    const tt0 = pts[0].t;
+    let ax = 0,
+      ay = 0,
+      axx = 0,
+      axy = 0;
+    for (const s of pts) {
+      const x = (s.t - tt0) / 1000;
+      ax += x;
+      ay += s.v;
+      axx += x * x;
+      axy += x * s.v;
+    }
+    const d = k * axx - ax * ax;
+    return d > 0 ? (k * axy - ax * ay) / d : NaN;
   };
-  const fa = halfFlow(win.slice(0, mid + 1));
-  const fb = halfFlow(win.slice(mid));
+  const mid = Math.floor(win.length / 2);
+  const fa = lsFlow(win.slice(0, mid + 1));
+  const fb = lsFlow(win.slice(mid));
   const splitHalfDelta =
     Number.isFinite(fa) && Number.isFinite(fb) && scaleFlow > 0 ? Math.abs(fa - fb) / scaleFlow : Infinity;
+  // Pressure trend is a loose coordinate guard, not the gate. Relative to mean pressure (a flat bar
+  // tolerance is over-tight at the low point). The least-squares slope is jitter-robust on its own.
   const pressureSlope = (n * qxy - sx * qy) / denom; // bar/s
-  const pressureDrift = Math.abs(pressureSlope * seconds);
+  const pressureDrift = Math.abs(pressureSlope * seconds); // bar across the window (kept for display)
+  const pressureDriftFrac = avgPressure > 0 ? pressureDrift / avgPressure : Infinity;
   const lowSample = grams < minGrams;
-  const steady = splitHalfDelta <= splitHalfTol && pressureDrift <= pressureTrendTol && !lowSample;
+  // Duty is NOT a gate: a throttled point is a valid, model-free capacity measurement (the correction
+  // below is capacity = scaleFlow / duty, and duty = fl/geo is the commanded PWM, coefficients cancel).
+  // Its lower precision is surfaced in the UI from dutyRatio as an advisory, never rejected here.
+  const steady = splitHalfDelta <= splitHalfTol && pressureDriftFrac <= pressureTrendTol && !lowSample;
 
   // Factor safety net: at a saturated (100%-duty) point the firmware's flow estimate tracks the old
   // model, so geo/fl ≈ 1 and capacity = raw scale flow; a throttled point (fl < model) corrects up.
@@ -214,5 +237,6 @@ export function analyzeCustomWindow(
     lowSample,
     splitHalfDelta,
     pressureDrift,
+    pressureDriftFrac,
   };
 }

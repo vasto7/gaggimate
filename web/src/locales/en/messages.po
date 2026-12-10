@@ -2230,17 +2230,13 @@ msgstr "Flow at 100% pump"
 msgid "Flow below"
 msgstr "Flow below"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Flow drifted {pct}% across the window — temperature or restriction was not steady. Consider a redo."
+msgstr "Flow drifted {pct}% across the window — temperature or restriction was not steady. Consider a redo."
+
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Flow Limit"
 msgstr "Flow Limit"
-
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Flow or pressure drifted during the window — a redo may be more reliable."
-msgstr "Flow or pressure drifted during the window — a redo may be more reliable."
-
-#: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Flow or pressure drifted during the window — less reliable. Consider a redo."
-msgstr "Flow or pressure drifted during the window — less reliable. Consider a redo."
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
@@ -3165,6 +3161,22 @@ msgstr "Maximum Pump Power (0 - 1)"
 msgid "Measure"
 msgstr "Measure"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measured at {dutyPct}% duty cycle — capacity extrapolated to full duty; a measurement near full duty has lower measurement uncertainty."
+msgstr "Measured at {dutyPct}% duty cycle — capacity extrapolated to full duty; a measurement near full duty has lower measurement uncertainty."
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measured at {dutyPct}% duty cycle — capacity is extrapolated to full duty and the estimate is noisy at low duty. Re-measure with reduced restriction for a reliable point."
+msgstr "Measured at {dutyPct}% duty cycle — capacity is extrapolated to full duty and the estimate is noisy at low duty. Re-measure with reduced restriction for a reliable point."
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Measured at {dutyPct}% duty cycle; capacity extrapolated to 100% duty. A measurement at or near full duty has lower measurement uncertainty."
+msgstr "Measured at {dutyPct}% duty cycle; capacity extrapolated to 100% duty. A measurement at or near full duty has lower measurement uncertainty."
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Measured at {dutyPct}% duty cycle. The extrapolation to full-duty capacity scales measurement noise by 1/duty, and the duty estimate itself becomes unreliable at low duty. Re-measure with reduced restriction so the pump operates at or near 100% duty."
+msgstr "Measured at {dutyPct}% duty cycle. The extrapolation to full-duty capacity scales measurement noise by 1/duty, and the duty estimate itself becomes unreliable at low duty. Re-measure with reduced restriction so the pump operates at or near 100% duty."
+
 #: src/utils/pumpFlowCalibration.js
 msgid "Measured flow must be positive at both points."
 msgstr "Measured flow must be positive at both points."
@@ -3176,6 +3188,10 @@ msgstr "Measured flow was not positive — redo this point."
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Measurement Temp"
 msgstr "Measurement Temp"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Measurement volume (g)"
+msgstr "Measurement volume (g)"
 
 #: src/utils/pumpFlowCalibration.js
 msgid "Measurement window too short — let more water through before stopping."
@@ -4120,6 +4136,10 @@ msgstr "Pressure control"
 msgid "Pressure did not drop after opening the 3-way valve. Check the valve and its wiring."
 msgstr "Pressure did not drop after opening the 3-way valve. Check the valve and its wiring."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Pressure drifted across the window — the measurement may have started before pressure settled. Consider a redo."
+msgstr "Pressure drifted across the window — the measurement may have started before pressure settled. Consider a redo."
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Pressure in bar"
@@ -4776,6 +4796,10 @@ msgstr "Retry"
 #: src/pages/ShotAnalyzer/components/library/StatusBar.jsx
 msgid "Retry automatic profile search"
 msgstr "Retry automatic profile search"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Revert"
+msgstr "Revert"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Review high point"
@@ -6188,6 +6212,10 @@ msgstr "The file does not contain a settings object."
 msgid "The firmware version is not known yet"
 msgstr "The firmware version is not known yet"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "The flow was not steady across the window (temperature or pressure not fully settled) — a redo may be more reliable."
+msgstr "The flow was not steady across the window (temperature or pressure not fully settled) — a redo may be more reliable."
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "The following warnings are currently active:"
@@ -6248,6 +6276,11 @@ msgstr "The profile was probably updated since this shot was recorded. You can s
 msgid "The profile's dose is saved to the shot history."
 msgstr "The profile's dose is saved to the shot history."
 
+#. placeholder {0}: live.pumpModelCoeffs
+#: src/pages/Settings/index.jsx
+msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+msgstr "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+
 #: src/utils/pumpFlowCalibration.js
 msgid "The pump run was too short to measure."
 msgstr "The pump run was too short to measure."
@@ -6304,13 +6337,13 @@ msgstr "The temperature sensor returned an invalid reading. Check the thermocoup
 msgid "The test was stopped before it finished."
 msgstr "The test was stopped before it finished."
 
+#: src/utils/pumpFlowCalibration.js
+msgid "The two calibration points are too close: {lo} bar and {hi} bar are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
+msgstr "The two calibration points are too close: {lo} bar and {hi} bar are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The two measured points behind the coefficients, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
 msgstr "The two measured points behind the coefficients, recorded by the Custom pressures calibration. 0 means none on record. Editing the coefficients by hand clears these."
-
-#: src/utils/pumpFlowCalibration.js
-msgid "The two pressures are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
-msgstr "The two pressures are only {span} bar apart. Pick points at least ~1 bar apart (wider is better)."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
@@ -6597,6 +6630,10 @@ msgstr "Unpin shot"
 #: src/pages/ShotHistory/index.jsx
 msgid "Unrated Only"
 msgstr "Unrated Only"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Unsaved changes to the pump model."
+msgstr "Unsaved changes to the pump model."
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Unsupported date expression. Use DD.MM.YYYY, optional HH:MM, or h-7d."
@@ -6945,6 +6982,10 @@ msgstr "Water button"
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Water Button Behavior"
 msgstr "Water Button Behavior"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+msgstr "Water collected per point before the pump stops (minimum {CUSTOM_MIN_GRAMS} g). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Water drawn"
