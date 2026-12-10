@@ -5,8 +5,9 @@ export default function IdleSection({ currentCoeffs }) {
     <div className='space-y-3'>
       <p className='text-base-content/70 text-sm'>
         <Trans>
-          Place a scale with a cup under the steam wand. Close the steam valve just enough so the
-          machine can reach the target pressure during each <em>Build</em> phase.
+          Connect a Bluetooth scale and place it with a cup under the steam wand, and keep it
+          connected through the run — the measurement reads the scale. Close the steam valve just
+          enough so the machine can reach the target pressure during each <em>Build</em> phase.
         </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
@@ -23,6 +24,12 @@ export default function IdleSection({ currentCoeffs }) {
         </strong>{' '}
         <span className='font-mono'>{currentCoeffs || '—'}</span>
       </div>
+      <p className='text-base-content/60 text-xs'>
+        <Trans>
+          Your pressure offset is turned off automatically for the calibration run and restored
+          when it finishes.
+        </Trans>
+      </p>
     </div>
   );
 }

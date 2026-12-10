@@ -57,9 +57,17 @@ export async function fetchAndParseShot(id, onWait) {
   return parseBinaryShot(buf, String(id));
 }
 
+// Reads the live settings straight from the firmware (bypassing the app-wide
+// cache) so a run can snapshot the pressure offset before disabling it.
+export async function getSettings() {
+  const r = await fetch('/api/settings', { cache: 'no-store' });
+  if (!r.ok) throw new Error(`GET /api/settings ${r.status}`);
+  return r.json();
+}
+
 // Partial POST: the firmware only changes the fields a request carries (GM-214).
-export async function postCoefficients(coeffs) {
-  const body = new URLSearchParams({ pumpModelCoeffs: coeffs }).toString();
+export async function postSettings(fields) {
+  const body = new URLSearchParams(fields).toString();
   const r = await fetch('/api/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -67,4 +75,8 @@ export async function postCoefficients(coeffs) {
   });
   if (!r.ok) throw new Error(`POST /api/settings ${r.status}`);
   return r.json();
+}
+
+export function postCoefficients(coeffs) {
+  return postSettings({ pumpModelCoeffs: coeffs });
 }

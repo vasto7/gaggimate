@@ -216,6 +216,15 @@ class Settings {
     int getTargetWaterTemp() const { return targetWaterTemp.get(); }
     int getTemperatureOffset() const { return temperatureOffset.get(); }
     float getPressureOffset() const { return pressureOffset.get(); }
+    float getPumpCalP1() const { return pumpCalP1.get(); }
+    float getPumpCalF1() const { return pumpCalF1.get(); }
+    float getPumpCalP2() const { return pumpCalP2.get(); }
+    float getPumpCalF2() const { return pumpCalF2.get(); }
+    float getPumpCalT1() const { return pumpCalT1.get(); }
+    float getPumpCalT2() const { return pumpCalT2.get(); }
+    float getPumpCalMaxPressure() const { return pumpCalMaxPressure.get(); }
+    int getPumpCalMeasureGramsLow() const { return pumpCalMeasureGramsLow.get(); }
+    int getPumpCalMeasureGramsHigh() const { return pumpCalMeasureGramsHigh.get(); }
     float getPressureScaling() const { return pressureScaling.get(); }
     float getScaleFactor1() const { return scaleFactor1.get(); }
     float getScaleFactor2() const { return scaleFactor2.get(); }
@@ -387,6 +396,15 @@ class Settings {
     void setTargetWaterTemp(int target_water_temp);
     void setTemperatureOffset(int temperature_offset);
     void setPressureOffset(float pressure_offset);
+    void setPumpCalP1(float p1);
+    void setPumpCalF1(float f1);
+    void setPumpCalP2(float p2);
+    void setPumpCalF2(float f2);
+    void setPumpCalT1(float t1);
+    void setPumpCalT2(float t2);
+    void setPumpCalMaxPressure(float pressure);
+    void setPumpCalMeasureGramsLow(int grams);
+    void setPumpCalMeasureGramsHigh(int grams);
     void setPressureScaling(float pressure_scaling);
     void setScaleFactors(float scale_factor_1, float scale_factor_2);
     void setHardwareScaleConfiguration(uint16_t sample_rate_sps, float idle_alpha, float active_alpha);
@@ -644,6 +662,18 @@ class Settings {
     // Pump settings
     Property<String> pumpModelCoeffs{registry, "pmc", DEFAULT_PUMP_MODEL_COEFFS};
     Property<String> pumpSlipCoeffs{registry, "psc", DEFAULT_PUMP_SLIP_COEFFS};
+    // Pump-flow calibration measured points (Custom pressures mode). 0 = not recorded. Setters
+    // round to 3 dp so stored/served/posted values match exactly for the clear-on-change rule.
+    Property<float> pumpCalP1{registry, "pcp1", DEFAULT_PUMP_CAL_P1};
+    Property<float> pumpCalF1{registry, "pcf1", DEFAULT_PUMP_CAL_F1};
+    Property<float> pumpCalP2{registry, "pcp2", DEFAULT_PUMP_CAL_P2};
+    Property<float> pumpCalF2{registry, "pcf2", DEFAULT_PUMP_CAL_F2};
+    Property<float> pumpCalT1{registry, "pct1", DEFAULT_PUMP_CAL_T1};
+    Property<float> pumpCalT2{registry, "pct2", DEFAULT_PUMP_CAL_T2};
+    Property<float> pumpCalMaxPressure{registry, "pcmx", DEFAULT_PUMP_CAL_MAX_PRESSURE};
+    // Per-point measurement volume (g) for Custom pressures mode; floored in the setters.
+    Property<int> pumpCalMeasureGramsLow{registry, "pcgl", DEFAULT_PUMP_CAL_MEASURE_GRAMS_LOW};
+    Property<int> pumpCalMeasureGramsHigh{registry, "pcgh", DEFAULT_PUMP_CAL_MEASURE_GRAMS_HIGH};
     Property<float> commutationGain{registry, "p_cm", DEFAULT_COMMUTATION_GAIN};
     Property<float> convergenceGain{registry, "p_cv", DEFAULT_CONVERGENCE_GAIN};
     Property<float> integralGain{registry, "p_ig", DEFAULT_INTEGRAL_GAIN};

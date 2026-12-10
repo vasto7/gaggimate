@@ -1,0 +1,763 @@
+import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { t } from '@lingui/core/macro';
+import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
+import {
+  analyzeCustomWindow,
+  fitTwoPointCoeffs,
+  parseCoeffs,
+} from '../../utils/pumpFlowCalibration.js';
+import { fetchAndParseShot, fetchShotIndex, getSettings, postSettings } from './api.js';
+import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID } from './profile.js';
+import {
+  CUSTOM_DEFAULT_TEMP_C,
+  CUSTOM_MAX_PRESSURE_BAR,
+  CUSTOM_MAX_TEMP_C,
+  CUSTOM_MEASURE_CAP_MS,
+  CUSTOM_MEASURE_GRAMS_HIGH,
+  CUSTOM_MEASURE_GRAMS_LOW,
+  CUSTOM_MIN_GRAMS,
+  CUSTOM_PRESSURE_TREND_TOL,
+  CUSTOM_SAMPLE_INTERVAL_MS,
+  CUSTOM_SETTLE_CAP_MS,
+  CUSTOM_SPLIT_HALF_TOL,
+  CUSTOM_TEMP_STABLE_MS,
+  CUSTOM_TEMP_TOLERANCE_C,
+  CUSTOM_TEMP_WATCH_MS,
+  MODE_BREW,
+  POST_MODE_SETTLE_MS,
+  SHOT_SAVED_POLL_DELAY_MS,
+  SHOT_SAVED_POLL_RETRIES,
+} from './constants.js';
+
+// Interactive "Custom pressures" calibration (Mode 2). The profile runs under pressure control at a
+// (settable) ceiling: the restriction the user fits keeps the pump saturated at 100% duty below it,
+// where the measured flow is the capacity. Each measured point is a short logged brew — the user
+// dials the pressure, presses Measure, and the tool collects a per-point amount of water and auto-
+// stops; after the pump stops we fetch the shot log and fit flow as the least-squares slope of weight
+// vs time over that window (see analyzeCustomWindow), then show a Review where the point can be kept,
+// swapped for the stored value, or redone. The offset is suppressed by the profile flag
+// (ignorePressureOffset), so nothing is written to settings. A point can instead be "kept" up front
+// (reused from the stored calibration), which skips the pump for that point — that's how you change
+// just one point. Hand-entry of points lives in Pump Settings, not here.
+export const STEP = Object.freeze({
+  IDLE: 'idle', // before Begin
+  WAIT_SCALE: 'wait-scale', // machine woken, waiting for the Bluetooth scale to pair
+  HEATING: 'heating', // profile selected, waiting to reach a point's temperature
+  READY: 'ready', // at temperature, waiting for Start pump for the current point
+  PUMPING: 'pumping', // pump running — settling, then (after Measure) collecting the window
+  ANALYZING: 'analyzing', // pump stopped, fetching the shot log and fitting the window
+  REVIEW: 'review', // point captured — keep measured / keep current / redo
+  DONE: 'done', // both points resolved, fit ready to apply
+  ERROR: 'error',
+});
+
+// Per-point measurement window (grams): the low point runs fast so we take more water; the high
+// point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second). The
+// values are a machine setting (pumpCalMeasureGramsLow/High), edited in Pump Parameters and loaded
+// here; a missing/invalid value falls back to the default. The firmware floors them at its own
+// minimum; we clamp here too so the UI never shows a sub-floor value.
+function defaultMeasureGrams(i) {
+  return i === 0 ? CUSTOM_MEASURE_GRAMS_LOW : CUSTOM_MEASURE_GRAMS_HIGH;
+}
+function clampMeasureGrams(v, i) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n <= 0) return defaultMeasureGrams(i);
+  return Math.max(CUSTOM_MIN_GRAMS, n);
+}
+
+function makeGeoModel(currentCoeffs) {
+  try {
+    const [f1, f9] = parseCoeffs(currentCoeffs);
+    const slope = (f9 - f1) / 8;
+    return p => f1 + slope * (p - 1);
+  } catch {
+    return null; // fall back to raw scale flow (valid at 100% duty)
+  }
+}
+
+// A usable stored point for index i (0 = low -> P1/F1, 1 = high -> P2/F2), or null.
+function storedPointFor(stored, i) {
+  if (!stored) return null;
+  const p = i === 0 ? stored.p1 : stored.p2;
+  const f = i === 0 ? stored.f1 : stored.f2;
+  const temp = i === 0 ? stored.t1 : stored.t2;
+  if (p > 0 && f > 0) return { pressure: p, flow: f, temperature: temp || null, kept: true };
+  return null;
+}
+
+// Whether point i can be resolved given its mode: measured (always), or kept (a stored point exists).
+function pointResolvable(mode, storedSnap, i) {
+  if (mode === 'measure') return true;
+  if (mode === 'keep') return Boolean(storedPointFor(storedSnap, i));
+  return false;
+}
+
+export function useCustomCalibration({ currentCoeffs, onApplied }) {
+  const apiService = useContext(ApiServiceContext);
+
+  const [step, setStep] = useState(STEP.IDLE);
+  const [pointIndex, setPointIndex] = useState(0); // 0 = low, 1 = high
+  const [temps, setTemps] = useState([CUSTOM_DEFAULT_TEMP_C, CUSTOM_DEFAULT_TEMP_C]);
+  const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
+  const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
+  const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
+  const [measureGrams, setMeasureGramsState] = useState([
+    defaultMeasureGrams(0),
+    defaultMeasureGrams(1),
+  ]); // [low, high] measurement volumes, loaded from settings
+  const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
+  const [grams, setGrams] = useState(0); // live progress while pumping
+  const [measuring, setMeasuring] = useState(false); // true once Measure is pressed (window collecting)
+  const [reviewPoint, setReviewPoint] = useState(null); // the just-captured candidate awaiting Review
+  const [results, setResults] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  // Sequence/session bookkeeping that must survive async user interaction.
+  const sessionRef = useRef(false);
+  const prevProfileRef = useRef(null);
+  const pointsRef = useRef([]);
+  const pointIndexRef = useRef(0);
+  const modesRef = useRef(['measure', 'measure']);
+  const tempsRef = useRef([CUSTOM_DEFAULT_TEMP_C, CUSTOM_DEFAULT_TEMP_C]);
+  const storedRef = useRef(null);
+  const maxPressureRef = useRef(CUSTOM_MAX_PRESSURE_BAR);
+  const measureGramsRef = useRef(measureGrams);
+  const reviewPointRef = useRef(null);
+  const startWeightRef = useRef(0);
+  const monitorRef = useRef(null); // live-grams poll while pumping
+  const settleTimerRef = useRef(null); // safety auto-stop before Measure is pressed
+  const capTimerRef = useRef(null); // safety auto-stop after Measure
+  const tempWatchRef = useRef(null);
+  const tempStableSinceRef = useRef(null);
+  const scaleWatchRef = useRef(null); // poll for the scale to pair after waking the machine
+
+  // Run/capture bookkeeping.
+  const preIdsRef = useRef(new Set());
+  const pumpingRef = useRef(false);
+  const measuringRef = useRef(false);
+  const capturingRef = useRef(false);
+  const stopRef = useRef(null);
+  const proceedRef = useRef(null);
+
+  // Shot-saved listener plumbing.
+  const listenersRef = useRef([]);
+  const savedShotIdRef = useRef(null);
+  const savedWakeRef = useRef(null);
+
+  const pushLog = useCallback((msg, tone = 'info') => {
+    setLogs(prev => [...prev, { key: prev.length, msg, tone }]);
+  }, []);
+
+  const clearLiveTimers = useCallback(() => {
+    for (const ref of [monitorRef, settleTimerRef, capTimerRef, tempWatchRef, scaleWatchRef]) {
+      if (ref.current) {
+        clearTimeout(ref.current);
+        clearInterval(ref.current);
+        ref.current = null;
+      }
+    }
+  }, []);
+
+  const detachListeners = useCallback(() => {
+    if (apiService) for (const [type, id] of listenersRef.current) apiService.off(type, id);
+    listenersRef.current = [];
+    savedWakeRef.current?.();
+  }, [apiService]);
+
+  const listen = useCallback(
+    (type, handler) => listenersRef.current.push([type, apiService.on(type, handler)]),
+    [apiService],
+  );
+
+  const stopPump = useCallback(() => {
+    if (!apiService) return;
+    apiService.send({ tp: 'req:process:deactivate' });
+    apiService.send({ tp: 'req:process:clear' });
+  }, [apiService]);
+
+  // Put the machine back: restore the user's profile and remove the custom profile. No offset
+  // handling — the profile flag suppressed it only for the duration of each run.
+  const endSession = useCallback(async () => {
+    clearLiveTimers();
+    detachListeners();
+    stopPump();
+    pumpingRef.current = false;
+    measuringRef.current = false;
+    if (prevProfileRef.current && apiService) {
+      try {
+        await apiService.request({ tp: 'req:profiles:select', id: prevProfileRef.current });
+      } catch (e) {
+        const message = e.message;
+        pushLog(t`Could not restore your profile: ${message}`, 'warn');
+      }
+      prevProfileRef.current = null;
+    }
+    if (apiService) {
+      try {
+        await apiService.request({ tp: 'req:profiles:delete', id: CUSTOM_CALIBRATION_PROFILE_ID });
+      } catch {
+        // may not exist — ignore
+      }
+    }
+    sessionRef.current = false;
+  }, [apiService, clearLiveTimers, detachListeners, stopPump, pushLog]);
+
+  const fail = useCallback(
+    async message => {
+      pushLog(t`Error: ${message}`, 'err');
+      setStep(STEP.ERROR);
+      await endSession();
+    },
+    [pushLog, endSession],
+  );
+
+  // Load the stored calibration points + ceiling so the UI can offer "keep" and the run can use the
+  // user's chosen ceiling. Best-effort; failure leaves keep disabled and the fallback ceiling.
+  const loadStored = useCallback(async () => {
+    try {
+      const s = await getSettings();
+      const toNum = v => (Number.isFinite(Number.parseFloat(v)) ? Number.parseFloat(v) : 0);
+      const snap = {
+        p1: toNum(s.pumpCalP1),
+        f1: toNum(s.pumpCalF1),
+        p2: toNum(s.pumpCalP2),
+        f2: toNum(s.pumpCalF2),
+        t1: toNum(s.pumpCalT1),
+        t2: toNum(s.pumpCalT2),
+      };
+      const mp = Number.parseFloat(s.pumpCalMaxPressure);
+      setStored(snap);
+      storedRef.current = snap;
+      if (Number.isFinite(mp) && mp > 0) {
+        setMaxPressure(mp);
+        maxPressureRef.current = mp;
+      }
+      const mg = [clampMeasureGrams(s.pumpCalMeasureGramsLow, 0), clampMeasureGrams(s.pumpCalMeasureGramsHigh, 1)];
+      setMeasureGramsState(mg);
+      measureGramsRef.current = mg;
+      return snap;
+    } catch {
+      return storedRef.current;
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStored();
+  }, [loadStored]);
+
+  const waitForSavedShot = useCallback(async preIds => {
+    for (let attempt = 1; attempt <= SHOT_SAVED_POLL_RETRIES; attempt++) {
+      if (savedShotIdRef.current !== null) return savedShotIdRef.current;
+      const index = await fetchShotIndex();
+      const fresh = index.filter(e => !preIds.has(e.id)).sort((a, b) => b.timestamp - a.timestamp);
+      if (fresh.length) return fresh[0].id;
+      if (attempt === SHOT_SAVED_POLL_RETRIES) break;
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, SHOT_SAVED_POLL_DELAY_MS);
+        savedWakeRef.current = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      savedWakeRef.current = null;
+    }
+    throw new Error(t`The run did not appear in shot history — was it cancelled?`);
+  }, []);
+
+  // Fetch the just-finished run's log, fit the window, and hold the point for Review (not pushed yet).
+  const captureFromLog = useCallback(
+    async preIds => {
+      setStep(STEP.ANALYZING);
+      try {
+        const shotId = await waitForSavedShot(preIds);
+        detachListeners();
+        pushLog(t`Analyzing run #${shotId}...`);
+        const shot = await fetchAndParseShot(shotId, msg => pushLog(msg, 'warn'));
+        const geoModel = makeGeoModel(currentCoeffs);
+        const i = pointsRef.current.length;
+        const r = analyzeCustomWindow(shot.samples, {
+          targetGrams: measureGramsRef.current[i],
+          geoModel,
+          minGrams: CUSTOM_MIN_GRAMS,
+          splitHalfTol: CUSTOM_SPLIT_HALF_TOL,
+          pressureTrendTol: CUSTOM_PRESSURE_TREND_TOL,
+        });
+        const label = i === 0 ? t`low point` : t`high point`;
+        const bar = r.pressure.toFixed(2);
+        const flow = r.flow.toFixed(3);
+        const duty = r.dutyRatio === null ? '—' : `${(r.dutyRatio * 100).toFixed(0)}%`;
+        pushLog(t`Captured ${label}: ${bar} bar, ${flow} g/s (duty ${duty}).`, 'ok');
+        if (!r.steady) {
+          if (r.lowSample) {
+            const g = r.grams.toFixed(0);
+            pushLog(
+              t`Only ${g} g collected — low confidence. Consider a redo with more water.`,
+              'warn',
+            );
+          } else if (r.splitHalfDelta > CUSTOM_SPLIT_HALF_TOL) {
+            const pct = (r.splitHalfDelta * 100).toFixed(0);
+            pushLog(
+              t`Flow drifted ${pct}% across the window — temperature or restriction was not steady. Consider a redo.`,
+              'warn',
+            );
+          } else {
+            pushLog(
+              t`Pressure drifted across the window — the measurement may have started before pressure settled. Consider a redo.`,
+              'warn',
+            );
+          }
+        }
+        // Duty advisory (not a gate): a throttled point is a valid, model-free capacity measurement,
+        // just lower precision. Surface it without rejecting the point.
+        if (r.dutyRatio !== null && r.dutyRatio < 0.85) {
+          const dutyPct = (r.dutyRatio * 100).toFixed(0);
+          if (r.dutyRatio < 0.4) {
+            pushLog(
+              t`Measured at ${dutyPct}% duty cycle. The extrapolation to full-duty capacity scales measurement noise by 1/duty, and the duty estimate itself becomes unreliable at low duty. Re-measure with reduced restriction so the pump operates at or near 100% duty.`,
+              'warn',
+            );
+          } else {
+            pushLog(
+              t`Measured at ${dutyPct}% duty cycle; capacity extrapolated to 100% duty. A measurement at or near full duty has lower measurement uncertainty.`,
+            );
+          }
+        }
+        const rp = {
+          i,
+          pressure: r.pressure,
+          flow: r.flow,
+          temperature: r.temperature,
+          steady: r.steady,
+          lowSample: r.lowSample,
+          dutyRatio: r.dutyRatio,
+          grams: r.grams,
+        };
+        reviewPointRef.current = rp;
+        setReviewPoint(rp);
+        setStep(STEP.REVIEW);
+      } catch (e) {
+        await fail(e.message);
+      }
+    },
+    [waitForSavedShot, detachListeners, pushLog, currentCoeffs, fail],
+  );
+
+  const stopAndCapture = useCallback(() => {
+    if (!pumpingRef.current || capturingRef.current) return;
+    capturingRef.current = true;
+    pumpingRef.current = false;
+    measuringRef.current = false;
+    setMeasuring(false);
+    clearLiveTimers();
+    stopPump();
+    captureFromLog(preIdsRef.current);
+  }, [clearLiveTimers, stopPump, captureFromLog]);
+  stopRef.current = stopAndCapture;
+
+  // Select the profile at a point's temperature and wait (one-sided) until hot enough.
+  const prepPoint = useCallback(
+    async i => {
+      const target = tempsRef.current[i];
+      pushLog(t`Preparing point ${i + 1} (target ${target} °C)...`);
+      await apiService.request({
+        tp: 'req:profiles:save',
+        profile: customCalProfile(target, maxPressureRef.current),
+      });
+      await apiService.request({ tp: 'req:profiles:select', id: CUSTOM_CALIBRATION_PROFILE_ID });
+      apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+      await new Promise(r => setTimeout(r, POST_MODE_SETTLE_MS));
+
+      const cur = machine.value?.status?.currentTemperature ?? 0;
+      if (cur >= target) {
+        setStep(STEP.READY);
+        return;
+      }
+      setStep(STEP.HEATING);
+      tempStableSinceRef.current = null;
+      tempWatchRef.current = setInterval(() => {
+        const now = machine.value?.status?.currentTemperature ?? 0;
+        if (now >= target - CUSTOM_TEMP_TOLERANCE_C) {
+          if (tempStableSinceRef.current === null) tempStableSinceRef.current = Date.now();
+          else if (Date.now() - tempStableSinceRef.current >= CUSTOM_TEMP_STABLE_MS) {
+            clearInterval(tempWatchRef.current);
+            tempWatchRef.current = null;
+            setStep(STEP.READY);
+          }
+        } else {
+          tempStableSinceRef.current = null;
+        }
+      }, CUSTOM_TEMP_WATCH_MS);
+    },
+    [apiService, pushLog],
+  );
+
+  // Drive the point sequence: resolve kept points immediately, hand measured points to the UI.
+  const proceed = useCallback(
+    async i => {
+      if (i >= 2) {
+        try {
+          if (pointsRef.current.length < 2) {
+            const n = pointsRef.current.length;
+            throw new Error(
+              t`Calibration needs two points but only ${n} was captured. Start over with both points set to Measure or Keep current.`,
+            );
+          }
+          const [a, b] = pointsRef.current;
+          const low = a.pressure <= b.pressure ? a : b;
+          const high = a.pressure <= b.pressure ? b : a;
+          const fit = fitTwoPointCoeffs(low.pressure, low.flow, high.pressure, high.flow);
+          setResults({ ...fit, low, high });
+          const f1 = fit.F1.toFixed(3);
+          const f9 = fit.F9.toFixed(3);
+          pushLog(t`Fit complete: F1 ${f1}, F9 ${f9}.`, 'ok');
+          setStep(STEP.DONE);
+        } catch (e) {
+          await fail(e.message);
+          return;
+        }
+        await endSession();
+        return;
+      }
+      setPointIndex(i);
+      pointIndexRef.current = i;
+      setGrams(0);
+      setMeasuring(false);
+      const mode = modesRef.current[i];
+      if (mode === 'keep') {
+        const kept = storedPointFor(storedRef.current, i);
+        if (!kept) {
+          await fail(t`No stored point to keep for point ${i + 1}. Set it to Measure.`);
+          return;
+        }
+        const bar = kept.pressure.toFixed(2);
+        const flow = kept.flow.toFixed(3);
+        pushLog(
+          t`Keeping point ${i + 1}: ${bar} bar, ${flow} g/s (from stored calibration).`,
+          'ok',
+        );
+        pointsRef.current = [...pointsRef.current, kept];
+        setPoints(pointsRef.current);
+        await proceed(i + 1);
+        return;
+      }
+      await prepPoint(i);
+    },
+    [prepPoint, endSession, pushLog, fail],
+  );
+  proceedRef.current = proceed;
+
+  const begin = useCallback(async () => {
+    if (!apiService || sessionRef.current) return;
+    try {
+      const modes = modesRef.current;
+      await loadStored();
+      for (const i of [0, 1]) {
+        if (!pointResolvable(modes[i], storedRef.current, i)) {
+          throw new Error(t`Point ${i + 1} has no stored value to keep — set it to Measure.`);
+        }
+      }
+
+      pointsRef.current = [];
+      setPoints([]);
+      setResults(null);
+      setSaved(false);
+      setReviewPoint(null);
+      reviewPointRef.current = null;
+      sessionRef.current = true;
+
+      const needMeasure = modes[0] === 'measure' || modes[1] === 'measure';
+      if (!needMeasure) {
+        // Nothing to pump — resolve both points from stored numbers and fit.
+        await proceed(0);
+        return;
+      }
+
+      // Measuring: remember the user's profile, wake the machine out of standby into the calibration
+      // profile (so the Bluetooth scale can pair and the boiler holds the measurement temp instead of
+      // heating hard), then wait for the scale before running any point.
+      const status = machine.value?.status || {};
+      const prev = status.selectedProfileId;
+      if (prev && prev !== CUSTOM_CALIBRATION_PROFILE_ID) prevProfileRef.current = prev;
+
+      const firstMeasured = modes[0] === 'measure' ? 0 : 1;
+      const wakeTemp = tempsRef.current[firstMeasured];
+      pushLog(t`Waking the machine...`);
+      await apiService.request({
+        tp: 'req:profiles:save',
+        profile: customCalProfile(wakeTemp, maxPressureRef.current),
+      });
+      await apiService.request({ tp: 'req:profiles:select', id: CUSTOM_CALIBRATION_PROFILE_ID });
+      apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+
+      if (machine.value?.status?.bluetoothConnected) {
+        await proceed(0);
+        return;
+      }
+      pushLog(t`Waiting for your Bluetooth scale to connect...`);
+      setStep(STEP.WAIT_SCALE);
+      scaleWatchRef.current = setInterval(() => {
+        if (machine.value?.status?.bluetoothConnected) {
+          clearInterval(scaleWatchRef.current);
+          scaleWatchRef.current = null;
+          proceed(0);
+        }
+      }, CUSTOM_TEMP_WATCH_MS);
+    } catch (e) {
+      await fail(e.message);
+    }
+  }, [apiService, loadStored, proceed, pushLog, fail]);
+
+  const startPump = useCallback(async () => {
+    if (!apiService || step !== STEP.READY) return;
+    const cur = machine.value?.status?.currentTemperature ?? 0;
+    if (cur > CUSTOM_MAX_TEMP_C) {
+      const temp = Math.round(cur);
+      pushLog(
+        t`Too hot to measure (${temp} °C). Run some water or wait until it's below ${CUSTOM_MAX_TEMP_C} °C, then Start pump.`,
+        'warn',
+      );
+      return;
+    }
+    const label = pointIndex === 0 ? t`low point` : t`high point`;
+    pushLog(
+      t`Running the pump for the ${label}. Set your pressure, then press Measure to capture.`,
+    );
+
+    const before = await fetchShotIndex();
+    const preIds = new Set(before.map(e => e.id));
+    preIdsRef.current = preIds;
+    savedShotIdRef.current = null;
+    listen('evt:history-shot-saved', m => {
+      if (typeof m.id !== 'number' || preIds.has(m.id)) return;
+      savedShotIdRef.current = m.id;
+      savedWakeRef.current?.();
+    });
+    apiService.send({ tp: 'req:process:activate', ignoreWarnings: true });
+    capturingRef.current = false;
+    pumpingRef.current = true;
+    measuringRef.current = false;
+    setMeasuring(false);
+    setStep(STEP.PUMPING);
+
+    // Settle phase: show accumulating water, but don't capture until the user presses Measure. A
+    // generous safety stops the pump if it's left running unattended before Measure.
+    startWeightRef.current = machine.value?.status?.currentWeight || 0;
+    setGrams(0);
+    monitorRef.current = setInterval(() => {
+      const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
+      setGrams(got > 0 ? got : 0);
+    }, CUSTOM_SAMPLE_INTERVAL_MS);
+    settleTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_SETTLE_CAP_MS);
+  }, [apiService, step, pointIndex, pushLog, listen]);
+
+  // User has dialed the pressure and it's steady: start the measurement window. Reset the grams
+  // baseline here so progress counts from the Measure press, collect the per-point target, then stop.
+  const measure = useCallback(() => {
+    if (!pumpingRef.current || measuringRef.current || capturingRef.current) return;
+    measuringRef.current = true;
+    setMeasuring(true);
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (monitorRef.current) {
+      clearInterval(monitorRef.current);
+      monitorRef.current = null;
+    }
+    const target = measureGramsRef.current[pointIndexRef.current];
+    const label = pointIndexRef.current === 0 ? t`low point` : t`high point`;
+    pushLog(t`Measuring the ${label}: collecting ${target} g...`);
+    startWeightRef.current = machine.value?.status?.currentWeight || 0;
+    setGrams(0);
+    monitorRef.current = setInterval(() => {
+      const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
+      setGrams(got > 0 ? got : 0);
+      if (got >= target) stopRef.current?.();
+    }, CUSTOM_SAMPLE_INTERVAL_MS);
+    capTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_MEASURE_CAP_MS);
+  }, [pushLog]);
+
+  // Review actions (after a measured point is captured and held in reviewPoint).
+  const acceptMeasured = useCallback(async () => {
+    const rp = reviewPointRef.current;
+    if (!rp) return;
+    pointsRef.current = [
+      ...pointsRef.current,
+      {
+        pressure: rp.pressure,
+        flow: rp.flow,
+        temperature: rp.temperature,
+        kept: false,
+        steady: rp.steady,
+        lowSample: rp.lowSample,
+        dutyRatio: rp.dutyRatio,
+      },
+    ];
+    setPoints(pointsRef.current);
+    reviewPointRef.current = null;
+    setReviewPoint(null);
+    await proceedRef.current?.(rp.i + 1);
+  }, []);
+
+  const reviewKeepCurrent = useCallback(async () => {
+    const rp = reviewPointRef.current;
+    if (!rp) return;
+    const kept = storedPointFor(storedRef.current, rp.i);
+    if (!kept) {
+      await fail(t`No stored point to keep for point ${rp.i + 1}.`);
+      return;
+    }
+    const bar = kept.pressure.toFixed(2);
+    const flow = kept.flow.toFixed(3);
+    pushLog(t`Using the stored point ${rp.i + 1} instead: ${bar} bar, ${flow} g/s.`, 'ok');
+    pointsRef.current = [...pointsRef.current, kept];
+    setPoints(pointsRef.current);
+    reviewPointRef.current = null;
+    setReviewPoint(null);
+    await proceedRef.current?.(rp.i + 1);
+  }, [pushLog, fail]);
+
+  const reviewRedo = useCallback(() => {
+    reviewPointRef.current = null;
+    setReviewPoint(null);
+    setGrams(0);
+    setMeasuring(false);
+    // Machine is awake and at temperature; return to READY so the user can re-fit and Start pump.
+    pushLog(t`Redoing point ${pointIndexRef.current + 1}.`);
+    setStep(STEP.READY);
+  }, [pushLog]);
+
+  const cancel = useCallback(async () => {
+    await endSession();
+    setStep(STEP.IDLE);
+    setPointIndex(0);
+    pointIndexRef.current = 0;
+    pointsRef.current = [];
+    setPoints([]);
+    setGrams(0);
+    setMeasuring(false);
+    reviewPointRef.current = null;
+    setReviewPoint(null);
+    setResults(null);
+    setSaved(false);
+    setSaving(false);
+    setLogs([]);
+    loadStored();
+  }, [endSession, loadStored]);
+
+  const apply = useCallback(async () => {
+    if (!results) return;
+    setSaving(true);
+    try {
+      const { low, high, newCoeffs } = results;
+      const fields = {
+        pumpModelCoeffs: newCoeffs,
+        pumpCalP1: low.pressure.toFixed(3),
+        pumpCalF1: low.flow.toFixed(3),
+        pumpCalP2: high.pressure.toFixed(3),
+        pumpCalF2: high.flow.toFixed(3),
+        pumpCalT1: (low.temperature ?? 0).toFixed(3),
+        pumpCalT2: (high.temperature ?? 0).toFixed(3),
+      };
+      updateSettingsCache(await postSettings(fields));
+      pushLog(t`Saved to machine: coefficients ${newCoeffs} and the measured points.`, 'ok');
+      setSaved(true);
+      await loadStored();
+      onApplied?.(newCoeffs);
+    } catch (e) {
+      const message = e.message;
+      pushLog(t`Save failed: ${message}`, 'err');
+    } finally {
+      setSaving(false);
+    }
+  }, [results, pushLog, onApplied, loadStored]);
+
+  const setPointTemp = useCallback((i, value) => {
+    setTemps(prev => {
+      const next = [...prev];
+      next[i] = value;
+      tempsRef.current = next;
+      return next;
+    });
+  }, []);
+
+
+  const setPointMode = useCallback((i, mode) => {
+    setPointModes(prev => {
+      const next = [...prev];
+      next[i] = mode;
+      modesRef.current = next;
+      return next;
+    });
+  }, []);
+
+  // Safety net: if the component unmounts mid-session, put the machine back.
+  useEffect(() => {
+    return () => {
+      if (sessionRef.current) {
+        clearLiveTimers();
+        detachListeners();
+        stopPump();
+        endSession();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const busy = step !== STEP.IDLE && step !== STEP.DONE && step !== STEP.ERROR;
+  const canKeep = [Boolean(storedPointFor(stored, 0)), Boolean(storedPointFor(stored, 1))];
+  // Something a stray Cancel could throw away: an accepted point, or one waiting in Review.
+  const hasCapture = points.length > 0 || reviewPoint !== null;
+
+  // Why Begin can't go yet (shown inline next to the button), or null when it can.
+  let beginBlockReason = null;
+  if (!machine.value?.connected) {
+    beginBlockReason = t`Not connected to the machine.`;
+  } else {
+    for (const i of [0, 1]) {
+      if (!pointResolvable(pointModes[i], stored, i)) {
+        beginBlockReason = t`Point ${i + 1} has no stored value — set it to Measure.`;
+        break;
+      }
+    }
+  }
+  const canBegin = beginBlockReason === null;
+
+  return {
+    step,
+    pointIndex,
+    temps,
+    pointModes,
+    canKeep,
+    stored,
+    maxPressure,
+    points,
+    grams,
+    measuring,
+    reviewPoint,
+    results,
+    logs,
+    saving,
+    saved,
+    busy,
+    hasCapture,
+    canBegin,
+    beginBlockReason,
+    measureTarget: measureGrams[pointIndex],
+    reviewCanKeepCurrent: reviewPoint ? Boolean(storedPointFor(stored, reviewPoint.i)) : false,
+    setPointTemp,
+    setPointMode,
+    begin,
+    startPump,
+    measure,
+    stopAndCapture,
+    acceptMeasured,
+    reviewKeepCurrent,
+    reviewRedo,
+    cancel,
+    reset: cancel,
+    apply,
+  };
+}

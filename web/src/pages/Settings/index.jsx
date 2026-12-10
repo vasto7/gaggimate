@@ -98,6 +98,27 @@ const FORM_ONLY_KEYS = [
 // Owned by the Bluetooth pairing flow; only a settings import may write them (GM-288).
 const IMPORT_ONLY_KEYS = ['savedScale', 'savedScaleName'];
 
+// The pump-model block: the coefficients and the two calibration points behind them, saved as one
+// unit. Guarded against stale-tab overwrites — on submit these are sent only if the user changed
+// them from the values loaded at page open, so the firmware merge preserves a calibration written
+// from another device (e.g. the phone running the Custom calibration) while this page was open.
+const PUMP_MODEL_KEYS = [
+  'pumpModelCoeffs',
+  'pumpCalP1',
+  'pumpCalF1',
+  'pumpCalT1',
+  'pumpCalP2',
+  'pumpCalF2',
+  'pumpCalT2',
+];
+function snapshotPumpModel(source) {
+  return Object.fromEntries(PUMP_MODEL_KEYS.map(k => [k, source?.[k]]));
+}
+function pumpModelChanged(formData, snapshot) {
+  if (!snapshot) return true; // no baseline captured yet — send them (prior behavior)
+  return PUMP_MODEL_KEYS.some(k => String(formData[k] ?? '') !== String(snapshot[k] ?? ''));
+}
+
 const DEFAULT_SCALE_FACTOR_1 = -2500.0;
 const DEFAULT_SCALE_FACTOR_2 = 2500.0;
 const DEFAULT_HARDWARE_SCALE_SAMPLE_RATE_SPS = 10;
@@ -189,12 +210,16 @@ function normalizeImportedSettings(data, knownKeys) {
   return { fields, schedules, ignored, count };
 }
 
-function buildSubmitFormData(formData, autowakeupSchedules, restart, importedKeys) {
+function buildSubmitFormData(formData, autowakeupSchedules, restart, importedKeys, pmSnapshot) {
   const formDataToSubmit = new FormData();
+  // Send the pump-model block only if the user changed it; otherwise omit it so the firmware merge
+  // leaves the live values untouched (a stale tab can't clobber a calibration from another device).
+  const pmChanged = pumpModelChanged(formData, pmSnapshot);
 
   for (const [key, value] of Object.entries(formData)) {
     if (value === undefined || value === null || READ_ONLY_KEYS.includes(key)) continue;
     if (IMPORT_ONLY_KEYS.includes(key) && !importedKeys.has(key)) continue;
+    if (!pmChanged && PUMP_MODEL_KEYS.includes(key)) continue;
 
     if (CHECKBOX_KEYS.includes(key)) {
       // Always explicit: the firmware leaves absent booleans untouched (GM-214).
@@ -243,6 +268,9 @@ export function Settings() {
   const [submitting, setSubmitting] = useState(false);
   const [smartDoseSaving, setSmartDoseSaving] = useState(false);
   const [formData, setFormData] = useState({});
+  // Baseline of the pump-model block as loaded (or last saved); used to detect user edits, guard
+  // against stale-tab overwrites, and drive the Revert control. Null until the first load.
+  const [pmSnapshot, setPmSnapshot] = useState(null);
   const [currentTheme, setCurrentTheme] = useState('light');
   const [showWifiPassword, setShowWifiPassword] = useState(false);
   const [showApPassword, setShowApPassword] = useState(false);
@@ -294,8 +322,10 @@ export function Settings() {
       setAutoWakeupSchedules(parsedSchedules);
       setClock24h(!!fetchedSettings.clock24hFormat);
       setFormData(settingsWithToggle);
+      setPmSnapshot(snapshotPumpModel(settingsWithToggle));
     } else {
       setFormData({});
+      setPmSnapshot(null);
       setAutoWakeupSchedules([{ time: '07:00', days: [true, true, true, true, true, true, true] }]);
     }
   }, [fetchedSettings]);
@@ -392,11 +422,37 @@ export function Settings() {
       }
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
+
+      // Pump-model concurrency guard: if the user edited the pump-model block, confirm another device
+      // hasn't changed it since this page loaded before we overwrite it. Omit-if-unchanged already
+      // protects the untouched case; this covers a genuine two-sided edit.
+      if (pumpModelChanged(formData, pmSnapshot)) {
+        try {
+          const live = await requestSettings();
+          if (String(live.pumpModelCoeffs ?? '') !== String(pmSnapshot?.pumpModelCoeffs ?? '')) {
+            const overwrite = window.confirm(
+              t`The pump coefficients were changed on another device since this page loaded (now ${live.pumpModelCoeffs}). Overwrite them with your edits? Cancel to load the new values instead.`,
+            );
+            if (!overwrite) {
+              const liveSnap = snapshotPumpModel(live);
+              setFormData(prev => ({ ...prev, ...liveSnap }));
+              setPmSnapshot(liveSnap);
+              setSubmitting(false);
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('Pump-model conflict check failed:', err);
+          // Don't block the save on a failed read; fall through to the normal submit.
+        }
+      }
+
       const formDataToSubmit = buildSubmitFormData(
         formData,
         autowakeupSchedules,
         restart,
         importedKeys,
+        pmSnapshot,
       );
 
       try {
@@ -420,6 +476,7 @@ export function Settings() {
 
         updateSettingsCache(data);
         setFormData(updatedData);
+        setPmSnapshot(snapshotPumpModel(updatedData));
         setImportNotice(null);
         setImportedKeys(new Set());
       } catch (error) {
@@ -433,6 +490,7 @@ export function Settings() {
       formData,
       autowakeupSchedules,
       importedKeys,
+      pmSnapshot,
       tab,
       route,
       isLoading,
@@ -656,6 +714,7 @@ export function Settings() {
               onChange={onChange}
               setField={setField}
               profiles={profiles}
+              pumpModelSnapshot={pmSnapshot}
             />
           ))}
         {tab === 'plugins' &&

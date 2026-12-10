@@ -189,10 +189,15 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     }
 
     try {
+      if (!machine.value?.status?.bluetoothConnected) {
+        throw new Error(t`Connect a Bluetooth scale first — the calibration reads the scale.`);
+      }
       // Validate the existing coefficients first so a malformed value can't
       // waste a full calibration shot (water + scale + portafilter).
       const [c1, c9] = parseCoeffs(currentCoeffs);
 
+      // The run uses the calibration profile's ignorePressureOffset flag, so the firmware measures
+      // in the system-pressure frame without any settings being written or needing restoration.
       pushLog(t`Saving calibration profile...`);
       await apiService.request({ tp: 'req:profiles:save', profile: CALIBRATION_PROFILE });
 

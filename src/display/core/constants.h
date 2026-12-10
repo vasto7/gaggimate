@@ -27,6 +27,20 @@ constexpr int MIN_HEATER_HANDOVER_MS = 20;
 constexpr int MAX_HEATER_HANDOVER_MS = 5000;
 constexpr char DEFAULT_PUMP_MODEL_COEFFS[] = "10.205,5.521";
 constexpr char DEFAULT_PUMP_SLIP_COEFFS[] = "0,0,0,0";
+// Pump-flow calibration measured points (Custom pressures mode), recorded alongside the
+// coefficients so the UI can report them and a run can reuse one. 0 = not recorded.
+constexpr float DEFAULT_PUMP_CAL_P1 = 0.0f;   // low-point pressure (bar)
+constexpr float DEFAULT_PUMP_CAL_F1 = 0.0f;   // low-point flow (g/s)
+constexpr float DEFAULT_PUMP_CAL_P2 = 0.0f;   // high-point pressure (bar)
+constexpr float DEFAULT_PUMP_CAL_F2 = 0.0f;   // high-point flow (g/s)
+constexpr float DEFAULT_PUMP_CAL_T1 = 0.0f;   // low-point measured temperature (C), record only
+constexpr float DEFAULT_PUMP_CAL_T2 = 0.0f;   // high-point measured temperature (C), record only
+// User-settable pressure-control ceiling for a Custom calibration run (bar). Plain default; not
+// derived from the sensor rating.
+constexpr float DEFAULT_PUMP_CAL_MAX_PRESSURE = 15.0f;
+constexpr int DEFAULT_PUMP_CAL_MEASURE_GRAMS_LOW = 65;  // low-point measurement volume (g)
+constexpr int DEFAULT_PUMP_CAL_MEASURE_GRAMS_HIGH = 50; // high-point measurement volume (g)
+constexpr int MIN_PUMP_CAL_MEASURE_GRAMS = 40;          // floor: below this the window is too short for a reliable flow fit
 constexpr char DEFAULT_MDNS_NAME[] = "gaggimate";
 constexpr char DEFAULT_OTA_CHANNEL[] = "latest";
 constexpr char DEFAULT_TIMEZONE[] = "Europe/Rome";

@@ -844,6 +844,10 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
     }
     processCompleted = false;
     this->currentProcess = std::move(process);
+    // Suppress the pressure offset for a calibration brew (profile flag). Set here from the running
+    // profile; deactivateLocked() resets it on every end path.
+    ignoreOffsetThisRun = this->currentProcess != nullptr && this->currentProcess->getType() == MODE_BREW &&
+                          profileManager->getSelectedProfile().ignorePressureOffset;
     applyConnectionPriority(); // shot started -> tight BLE interval
     events.push_back("controller:process:start");
     updateLastAction();
@@ -1125,7 +1129,8 @@ void Controller::updateControl() {
                 pump.mode = pressureTarget ? PumpControlMode::Pressure : PumpControlMode::Flow;
                 // Mushroom-valve machines lose the cracking pressure before the puck; command the sensor-side value
                 pump.pressure = brewProcess->getPumpPressure();
-                if (pump.pressure > 0.0f) {
+                // Suppress the offset during a calibration run so the command stays in the system-pressure frame.
+                if (pump.pressure > 0.0f && !ignoreOffsetThisRun) {
                     pump.pressure += settings.getPressureOffset();
                 }
                 pump.flow = brewProcess->getPumpFlow();
@@ -1303,6 +1308,7 @@ void Controller::deactivateLocked(std::vector<const char *> &events) {
         return;
     }
     lastProcess = std::move(currentProcess);
+    ignoreOffsetThisRun = false; // run ended; never carry offset suppression into the next shot
     bool utility = false;
     // A process that was stopped by hand or ran out on time never stamped its own end; status reads elapsed time from it.
     if (lastProcess->getType() == MODE_BREW) {
@@ -1439,8 +1445,10 @@ void Controller::onTempRead(float temperature) {
 
 void Controller::onPressureRead(float pressure) {
     float p = pressure;
-    // Only a running brew opens the grouphead valve, so only then does the mushroom valve eat its cracking pressure
-    if (isBrewActive())
+    // Only a running brew opens the grouphead valve, so only then does the mushroom valve eat its cracking pressure.
+    // A calibration run (profile with ignorePressureOffset) measures in the system-pressure frame, so the offset is
+    // suppressed for the duration of the run.
+    if (isBrewActive() && !ignoreOffsetThisRun)
         p = std::max(0.0f, p - settings.getPressureOffset());
     Event event = pluginManager->trigger("boiler:pressure:change", "value", p);
     this->pressure = event.getFloat("value");
