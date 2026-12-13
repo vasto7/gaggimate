@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
+import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons/faTriangleExclamation';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
@@ -53,15 +54,17 @@ function LiveReadout() {
 
 // Two-gate readiness strip: tells the user exactly what's holding the pump — the scale not yet
 // paired, or the temperature not yet reached — instead of a silent wait.
-function ReadyRow({ ok, children }) {
+function ReadyRow({ ok, warn = false, children }) {
   return (
     <div className='flex items-center gap-2'>
-      {ok ? (
+      {warn ? (
+        <FontAwesomeIcon icon={faTriangleExclamation} className='text-warning' />
+      ) : ok ? (
         <FontAwesomeIcon icon={faCheck} className='text-success' />
       ) : (
         <FontAwesomeIcon icon={faSpinner} spin className='text-base-content/50' />
       )}
-      <span className={ok ? '' : 'text-base-content/70'}>{children}</span>
+      <span className={ok && !warn ? '' : 'text-base-content/70'}>{children}</span>
     </div>
   );
 }
@@ -70,23 +73,45 @@ function ReadinessStrip({ targetTemp }) {
   const s = machine.value?.status || {};
   const scaleOk = Boolean(s.bluetoothConnected);
   const cur = s.currentTemperature;
-  const tempOk = typeof cur === 'number' && cur >= targetTemp - CUSTOM_TEMP_TOLERANCE_C;
+  const hasCur = typeof cur === 'number';
+  // Above the target (the machine can only heat, so it sits where it warmed to) the measurement runs
+  // hot and drifts as it cools; near the wand-flash point it is also a safety concern. The readiness
+  // check was one-sided (hot enough) and showed a green check at any over-temperature — flag it.
+  const tooHot = hasCur && (cur > targetTemp + CUSTOM_TEMP_TOLERANCE_C || cur >= CUSTOM_WAND_HOT_WARN_C);
+  const atTemp = hasCur && !tooHot && cur >= targetTemp - CUSTOM_TEMP_TOLERANCE_C;
   return (
     <div className='bg-base-200 mb-3 space-y-1 rounded-md p-3 text-sm'>
       <ReadyRow ok={scaleOk}>
         {scaleOk ? <Trans>Scale — connected</Trans> : <Trans>Scale — waiting to pair</Trans>}
       </ReadyRow>
-      <ReadyRow ok={tempOk}>
-        {tempOk ? (
-          <Trans>
-            Temperature — at {fmt(cur, 0)} °C (set {targetTemp} °C)
-          </Trans>
-        ) : (
-          <Trans>
-            Temperature — heating {fmt(cur, 0)} → {targetTemp} °C
-          </Trans>
-        )}
-      </ReadyRow>
+      {tooHot ? (
+        <ReadyRow warn>
+          {cur >= CUSTOM_WAND_HOT_WARN_C ? (
+            <Trans>
+              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target and near the steam-flash
+              point. Run some water to cool it toward {targetTemp} °C (and below {CUSTOM_MAX_TEMP_C} °C
+              on the wand) before measuring, or the reading will drift as it cools.
+            </Trans>
+          ) : (
+            <Trans>
+              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target. Run some water to cool
+              it toward {targetTemp} °C before measuring, or the reading will drift as it cools.
+            </Trans>
+          )}
+        </ReadyRow>
+      ) : (
+        <ReadyRow ok={atTemp}>
+          {atTemp ? (
+            <Trans>
+              Temperature — at {fmt(cur, 0)} °C (set {targetTemp} °C)
+            </Trans>
+          ) : (
+            <Trans>
+              Temperature — heating {fmt(cur, 0)} → {targetTemp} °C
+            </Trans>
+          )}
+        </ReadyRow>
+      )}
     </div>
   );
 }

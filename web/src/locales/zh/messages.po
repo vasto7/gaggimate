@@ -4638,6 +4638,10 @@ msgstr "相对时间：<0>h</0>（现在），<1>h-7d</1>（7 天前）"
 msgid "Release notes"
 msgstr "发行说明"
 
+#: src/pages/Settings/index.jsx
+msgid "Reload"
+msgstr ""
+
 #: src/components/MachineProfileControl.jsx
 msgid "Reload updated profile"
 msgstr "重新加载已更新的配置"
@@ -6077,6 +6081,16 @@ msgstr "温度"
 
 #. placeholder {0}: fmt(cur, 0)
 #: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Temperature — {0} °C, above the {targetTemp} °C target and near the steam-flash point. Run some water to cool it toward {targetTemp} °C (and below {CUSTOM_MAX_TEMP_C} °C on the wand) before measuring, or the reading will drift as it cools."
+msgstr ""
+
+#. placeholder {0}: fmt(cur, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Temperature — {0} °C, above the {targetTemp} °C target. Run some water to cool it toward {targetTemp} °C before measuring, or the reading will drift as it cools."
+msgstr ""
+
+#. placeholder {0}: fmt(cur, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Temperature — at {0} °C (set {targetTemp} °C)"
 msgstr ""
 
@@ -6282,7 +6296,18 @@ msgstr "曲线的粉量会保存到萃取历史中。"
 
 #. placeholder {0}: live.pumpModelCoeffs
 #: src/pages/Settings/index.jsx
-msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+#~ msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+#~ msgstr ""
+
+#. placeholder {0}: live.pumpModelCoeffs
+#. placeholder {1}: formData.pumpModelCoeffs
+#: src/pages/Settings/index.jsx
+msgid "The pump model on the machine is different from this page.\n"
+"\n"
+"Machine now: {0}\n"
+"This page: {1}\n"
+"\n"
+"OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6385,6 +6410,10 @@ msgstr "此功能可连接到 Home Assistant 或 MQTT 服务并推送当前状�
 #: src/pages/Settings/PluginCard.jsx
 msgid "This feature controls a Tasmota Plug to turn off your grinder after the target has been reached."
 msgstr "此功能可控制 Tasmota 插座，在达到目标后关闭磨豆机。"
+
+#: src/pages/Settings/index.jsx
+msgid "This page is interface version {webUiVersion}, but the machine is running {firmwareVersion}. Reload to get the matching interface."
+msgstr ""
 
 #: src/utils/machineProfiles.js
 msgid "This profile includes settings outside machine configuration. Remove them from the profile before importing it."

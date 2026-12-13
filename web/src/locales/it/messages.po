@@ -4642,6 +4642,10 @@ msgstr "Tempo relativo: <0>h</0> (adesso), <1>h-7d</1> (7 giorni fa)"
 msgid "Release notes"
 msgstr "Note di rilascio"
 
+#: src/pages/Settings/index.jsx
+msgid "Reload"
+msgstr ""
+
 #: src/components/MachineProfileControl.jsx
 msgid "Reload updated profile"
 msgstr "Ricarica profilo aggiornato"
@@ -6081,6 +6085,16 @@ msgstr "Temperatura"
 
 #. placeholder {0}: fmt(cur, 0)
 #: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Temperature — {0} °C, above the {targetTemp} °C target and near the steam-flash point. Run some water to cool it toward {targetTemp} °C (and below {CUSTOM_MAX_TEMP_C} °C on the wand) before measuring, or the reading will drift as it cools."
+msgstr ""
+
+#. placeholder {0}: fmt(cur, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Temperature — {0} °C, above the {targetTemp} °C target. Run some water to cool it toward {targetTemp} °C before measuring, or the reading will drift as it cools."
+msgstr ""
+
+#. placeholder {0}: fmt(cur, 0)
+#: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Temperature — at {0} °C (set {targetTemp} °C)"
 msgstr ""
 
@@ -6286,7 +6300,18 @@ msgstr "La dose del profilo viene salvata nella cronologia shot."
 
 #. placeholder {0}: live.pumpModelCoeffs
 #: src/pages/Settings/index.jsx
-msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+#~ msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
+#~ msgstr ""
+
+#. placeholder {0}: live.pumpModelCoeffs
+#. placeholder {1}: formData.pumpModelCoeffs
+#: src/pages/Settings/index.jsx
+msgid "The pump model on the machine is different from this page.\n"
+"\n"
+"Machine now: {0}\n"
+"This page: {1}\n"
+"\n"
+"OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6389,6 +6414,10 @@ msgstr "Questa funzione consente di connettersi a un'installazione Home Assistan
 #: src/pages/Settings/PluginCard.jsx
 msgid "This feature controls a Tasmota Plug to turn off your grinder after the target has been reached."
 msgstr "Questa funzione controlla una presa Tasmota per spegnere il macinacaffè una volta raggiunto l'obiettivo."
+
+#: src/pages/Settings/index.jsx
+msgid "This page is interface version {webUiVersion}, but the machine is running {firmwareVersion}. Reload to get the matching interface."
+msgstr ""
 
 #: src/utils/machineProfiles.js
 msgid "This profile includes settings outside machine configuration. Remove them from the profile before importing it."

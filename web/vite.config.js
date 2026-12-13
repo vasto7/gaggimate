@@ -34,6 +34,9 @@ export default defineConfig(({ mode }) => ({
 
   define: {
     'import.meta.env.BUNDLE_VERSION': JSON.stringify(mode === 'app' ? bundleVersion() : ''),
+    // The firmware-served browser UI carries the build's git-describe so it can detect when the machine
+    // has been reflashed under an open tab (empty in the native app, which handles its own OTA).
+    'import.meta.env.WEB_UI_VERSION': JSON.stringify(mode === 'app' ? '' : bundleVersion()),
   },
 
   build: {

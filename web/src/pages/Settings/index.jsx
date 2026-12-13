@@ -22,6 +22,7 @@ import {
 import { downloadJson } from '../../utils/download.js';
 import { validateTankCalibration } from '../../utils/waterLevel.js';
 import { getStoredTheme, handleThemeChange } from '../../utils/themeManager.js';
+import { parseFirmwareVersion } from '../../app/firmwareVersion.js';
 
 import PageLayout from '../../components/PageLayout.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
@@ -423,17 +424,26 @@ export function Settings() {
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
 
-      // Pump-model concurrency guard: if the user edited the pump-model block, confirm another device
-      // hasn't changed it since this page loaded before we overwrite it. Omit-if-unchanged already
-      // protects the untouched case; this covers a genuine two-sided edit.
+      // Pump-model overwrite guard. buildSubmitFormData already omits the pump-model block when this
+      // page hasn't edited it, so the common case can't clobber a calibration written elsewhere. When
+      // the page HAS a change to send, re-read the machine and compare what we are about to send against
+      // the LIVE values — not against this page's load snapshot, which can already equal live and let a
+      // stale edit through (an open tab that has sat across a calibration written from another device).
+      // If the save would change the pump model that is currently on the machine, confirm first, and
+      // default to keeping the machine's values so a reflexive OK can't silently overwrite a newer one.
       if (pumpModelChanged(formData, pmSnapshot)) {
         try {
           const live = await requestSettings();
-          if (String(live.pumpModelCoeffs ?? '') !== String(pmSnapshot?.pumpModelCoeffs ?? '')) {
-            const overwrite = window.confirm(
-              t`The pump coefficients were changed on another device since this page loaded (now ${live.pumpModelCoeffs}). Overwrite them with your edits? Cancel to load the new values instead.`,
+          if (pumpModelChanged(formData, snapshotPumpModel(live))) {
+            const keepMachine = window.confirm(
+              t`The pump model on the machine is different from this page.
+
+Machine now: ${live.pumpModelCoeffs}
+This page: ${formData.pumpModelCoeffs}
+
+OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values.`,
             );
-            if (!overwrite) {
+            if (keepMachine) {
               const liveSnap = snapshotPumpModel(live);
               setFormData(prev => ({ ...prev, ...liveSnap }));
               setPmSnapshot(liveSnap);
@@ -565,8 +575,34 @@ export function Settings() {
   const importCount = importNotice?.count ?? 0;
   const ignoredEntries = importNotice?.ignored?.join(', ');
 
+  // Stale-UI guard: the firmware-served browser bundle carries its own git-describe (WEB_UI_VERSION;
+  // empty in the native app, which handles its own OTA). When the machine has been reflashed under an
+  // open tab, this page keeps running old JavaScript while its API calls report the new firmware —
+  // exactly the trap where a stale tab shows outdated behaviour or overwrites a newer calibration.
+  // Compare the two real versions and offer a reload.
+  const webUiVersion = import.meta.env.WEB_UI_VERSION;
+  const firmwareVersion = formData.displayVersion;
+  const uiStale =
+    !!webUiVersion &&
+    !!parseFirmwareVersion(webUiVersion) &&
+    !!parseFirmwareVersion(firmwareVersion) &&
+    webUiVersion !== firmwareVersion;
+
   return (
     <PageLayout>
+      {uiStale && (
+        <div className='alert alert-warning mb-3 flex flex-wrap items-center justify-between gap-2'>
+          <span className='text-sm'>
+            <Trans>
+              This page is interface version {webUiVersion}, but the machine is running{' '}
+              {firmwareVersion}. Reload to get the matching interface.
+            </Trans>
+          </span>
+          <button type='button' className='btn btn-sm' onClick={() => location.reload()}>
+            <Trans>Reload</Trans>
+          </button>
+        </div>
+      )}
       <PageHeader
         title={isApp ? t`Device Settings` : t`Settings`}
         noStack={true}
