@@ -6302,12 +6302,23 @@ msgstr "曲线的粉量会保存到萃取历史中。"
 #. placeholder {0}: live.pumpModelCoeffs
 #. placeholder {1}: formData.pumpModelCoeffs
 #: src/pages/Settings/index.jsx
-msgid "The pump model on the machine is different from this page.\n"
+#~ msgid "The pump model on the machine is different from this page.\n"
+#~ "\n"
+#~ "Machine now: {0}\n"
+#~ "This page: {1}\n"
+#~ "\n"
+#~ "OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values."
+#~ msgstr ""
+
+#. placeholder {0}: live.pumpModelCoeffs
+#. placeholder {1}: formData.pumpModelCoeffs
+#: src/pages/Settings/index.jsx
+msgid "The pump model on the machine was changed by another device since this page loaded.\n"
 "\n"
 "Machine now: {0}\n"
-"This page: {1}\n"
+"Your change: {1}\n"
 "\n"
-"OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values."
+"OK replaces it with your change. Cancel keeps the machine's current model."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js

@@ -424,27 +424,27 @@ export function Settings() {
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
 
-      // Pump-model overwrite guard. buildSubmitFormData already omits the pump-model block when this
-      // page hasn't edited it, so the common case can't clobber a calibration written elsewhere. When
-      // the page HAS a change to send, re-read the machine and compare what we are about to send against
-      // the LIVE values — not against this page's load snapshot, which can already equal live and let a
-      // stale edit through (an open tab that has sat across a calibration written from another device).
-      // If the save would change the pump model that is currently on the machine, confirm first, and
-      // default to keeping the machine's values so a reflexive OK can't silently overwrite a newer one.
+      // Pump-model overwrite guard. buildSubmitFormData omits the pump-model block when this page hasn't
+      // edited it, so an untouched tab can't clobber a calibration written elsewhere. When the page HAS
+      // an edit to send, only confirm on a genuine cross-device conflict: the machine's pump model
+      // changed since this page loaded (another device wrote it) AND our save would change it again. A
+      // plain local edit on an otherwise-unchanged machine is the intended case and saves with no dialog.
       if (pumpModelChanged(formData, pmSnapshot)) {
         try {
           const live = await requestSettings();
-          if (pumpModelChanged(formData, snapshotPumpModel(live))) {
-            const keepMachine = window.confirm(
-              t`The pump model on the machine is different from this page.
+          const liveSnap = snapshotPumpModel(live);
+          const machineChangedUnderUs = pumpModelChanged(pmSnapshot, liveSnap);
+          const saveWouldChangeLive = pumpModelChanged(formData, liveSnap);
+          if (machineChangedUnderUs && saveWouldChangeLive) {
+            const overwrite = window.confirm(
+              t`The pump model on the machine was changed by another device since this page loaded.
 
 Machine now: ${live.pumpModelCoeffs}
-This page: ${formData.pumpModelCoeffs}
+Your change: ${formData.pumpModelCoeffs}
 
-OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values.`,
+OK replaces it with your change. Cancel keeps the machine's current model.`,
             );
-            if (keepMachine) {
-              const liveSnap = snapshotPumpModel(live);
+            if (!overwrite) {
               setFormData(prev => ({ ...prev, ...liveSnap }));
               setPmSnapshot(liveSnap);
               setSubmitting(false);
