@@ -466,7 +466,9 @@ OK keeps the machine's current model (recommended). Cancel overwrites it with th
       );
 
       try {
-        if (!(await confirmProfileApply(formData))) return;
+        // The pump model is handled by the guard above (omit-if-unchanged + the overwrite confirm), so
+        // exclude it here — otherwise this confirm also warns about coefficients the save won't write.
+        if (!(await confirmProfileApply(formData, undefined, ['pumpModelCoeffs']))) return;
         let data = await requestSettings({
           method: 'POST',
           body: formDataToSubmit,

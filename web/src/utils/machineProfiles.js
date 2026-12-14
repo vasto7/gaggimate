@@ -254,7 +254,7 @@ export function changedProfileValues(profile, current) {
 }
 
 // Compare against saved device values, rather than unsaved form edits.
-export async function confirmProfileApply(formData, confirmChanges) {
+export async function confirmProfileApply(formData, confirmChanges, ignoreKeys = []) {
   const saved = await requestSettings();
   const selected = parseProfileSelection(formData.machineProfileSelection);
   if (selected?.settings) {
@@ -271,10 +271,14 @@ export async function confirmProfileApply(formData, confirmChanges) {
     revision: 1,
     settings: values,
   });
-  const changed = changedProfileValues(
+  let changed = changedProfileValues(
     { settings: values },
     currentProfileValues(saved, caps, !!saved.machineHardwareConfiguration),
   );
+  // Let a caller exclude fields it owns elsewhere. The Settings save guards the pump model on its own
+  // (omit-if-unchanged plus its own overwrite confirm), so it passes pumpModelCoeffs here — otherwise
+  // this confirm warns it will "replace" coefficients the save deliberately omits, which is misleading.
+  if (ignoreKeys.length) changed = changed.filter(([key]) => !ignoreKeys.includes(key));
   if (!changed.length) return true;
   if (confirmChanges) return confirmChanges(changed);
   return window.confirm(
