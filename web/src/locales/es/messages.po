@@ -2168,6 +2168,10 @@ msgstr "Finalizar"
 msgid "Finish and restart"
 msgstr "Finalizar y reiniciar"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Finish Calculation"
+msgstr ""
+
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Finished"
@@ -4583,6 +4587,10 @@ msgstr "Objetivo de ratio"
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Raw Data Points"
 msgstr "Datos sin procesar"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Reading the saved run back and calculating..."
+msgstr ""
 
 #: src/app/notifications.js
 msgid "Ready to brew"
@@ -7236,6 +7244,10 @@ msgstr "Tu molino molió por última vez la receta {lastRecipe}."
 #: src/app/MachineSetup.jsx
 msgid "Your machines"
 msgstr "Tus máquinas"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result."
+msgstr ""
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Your new PID values have been saved successfully."

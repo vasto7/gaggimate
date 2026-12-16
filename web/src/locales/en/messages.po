@@ -2168,6 +2168,10 @@ msgstr "Finish"
 msgid "Finish and restart"
 msgstr "Finish and restart"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Finish Calculation"
+msgstr "Finish Calculation"
+
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Finished"
@@ -4583,6 +4587,10 @@ msgstr "Ratio target"
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Raw Data Points"
 msgstr "Raw Data Points"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Reading the saved run back and calculating..."
+msgstr "Reading the saved run back and calculating..."
 
 #: src/app/notifications.js
 msgid "Ready to brew"
@@ -7246,6 +7254,10 @@ msgstr "Your grinder last ground recipe {lastRecipe}."
 #: src/app/MachineSetup.jsx
 msgid "Your machines"
 msgstr "Your machines"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result."
+msgstr "Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result."
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Your new PID values have been saved successfully."

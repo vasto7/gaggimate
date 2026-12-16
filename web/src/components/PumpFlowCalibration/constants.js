@@ -17,6 +17,12 @@ export const SHOT_SAVED_POLL_RETRIES = 15;
 export const SHOT_SAVED_POLL_DELAY_MS = 1000;
 export const SLOG_FETCH_RETRIES = 20;
 export const SLOG_FETCH_DELAY_MS = 1000;
+// A dropped connection makes fetch() reject with "Failed to fetch" rather than return a non-ok
+// response, so the status-based retries above never see it. The ESP32's HTTP server can briefly stop
+// answering right after a long pump run (flash flush, Wi-Fi/mDNS hiccup, or a watchdog/brownout
+// reset), which would otherwise abort a run whose .slog is already safe on the device. Ride it out.
+export const NET_RETRIES = 5;
+export const NET_RETRY_DELAY_MS = 1000;
 
 // "Custom pressures" mode (Mode 2): the user captures two points by hand while
 // the pump runs under pressure control at a safe ceiling.

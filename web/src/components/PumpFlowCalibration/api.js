@@ -4,6 +4,7 @@
 import { parseBinaryIndex } from '../../pages/ShotHistory/parseBinaryIndex.js';
 import { parseBinaryShot } from '../../pages/ShotHistory/parseBinaryShot.js';
 import { SLOG_FETCH_DELAY_MS, SLOG_FETCH_RETRIES } from './constants.js';
+import { fetchResilient } from './net.js';
 import { t } from '@lingui/core/macro';
 
 const SHOT_FLAG_DELETED = 0x02;
@@ -22,7 +23,7 @@ function isSlogReady(buf) {
 }
 
 export async function fetchShotIndex() {
-  const r = await fetch('/api/history/index.bin', { cache: 'no-store' });
+  const r = await fetchResilient('/api/history/index.bin', { cache: 'no-store' });
   if (r.status === 404) return [];
   if (!r.ok) throw new Error(`GET index.bin ${r.status}`);
   const buf = await r.arrayBuffer();
@@ -35,7 +36,7 @@ export async function fetchShotIndex() {
 async function fetchShotReady(id, onWait) {
   const padded = String(id).padStart(6, '0');
   for (let attempt = 1; attempt <= SLOG_FETCH_RETRIES; attempt++) {
-    const r = await fetch(`/api/history/${padded}.slog`, { cache: 'no-store' });
+    const r = await fetchResilient(`/api/history/${padded}.slog`, { cache: 'no-store' });
     if (r.ok) {
       const buf = await r.arrayBuffer();
       if (isSlogReady(buf)) return buf;
@@ -60,7 +61,7 @@ export async function fetchAndParseShot(id, onWait) {
 // Reads the live settings straight from the firmware (bypassing the app-wide
 // cache) so a run can snapshot the pressure offset before disabling it.
 export async function getSettings() {
-  const r = await fetch('/api/settings', { cache: 'no-store' });
+  const r = await fetchResilient('/api/settings', { cache: 'no-store' });
   if (!r.ok) throw new Error(`GET /api/settings ${r.status}`);
   return r.json();
 }

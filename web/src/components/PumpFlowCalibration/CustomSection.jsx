@@ -319,6 +319,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
     logs,
     saving,
     saved,
+    canFinishCalc,
     canBegin,
     beginBlockReason,
   } = custom;
@@ -601,7 +602,17 @@ export default function CustomSection({ custom, currentCoeffs }) {
               <Trans>Done</Trans>
             </PrimaryButton>
           )}
-          {step === STEP.ERROR && (
+          {step === STEP.ERROR && canFinishCalc && (
+            <>
+              <SecondaryButton onClick={custom.cancel}>
+                <Trans>Back</Trans>
+              </SecondaryButton>
+              <PrimaryButton onClick={custom.finishCalculation} disabled={!connected}>
+                <Trans>Finish Calculation</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.ERROR && !canFinishCalc && (
             <PrimaryButton onClick={custom.cancel}>
               <Trans>Back</Trans>
             </PrimaryButton>

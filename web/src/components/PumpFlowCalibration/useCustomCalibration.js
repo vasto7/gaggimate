@@ -113,6 +113,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const [logs, setLogs] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // True while in ERROR after a run was captured: the shot is saved on the machine, so the finalize
+  // (read-back + fit) can be retried without re-pumping. Drives the "Finish Calculation" button.
+  const [canFinishCalc, setCanFinishCalc] = useState(false);
 
   // Sequence/session bookkeeping that must survive async user interaction.
   const sessionRef = useRef(false);
@@ -338,11 +341,34 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         setReviewPoint(rp);
         setStep(STEP.REVIEW);
       } catch (e) {
-        await fail(e.message);
+        // The pump run finished and the shot is on the machine's flash — only reading it back failed.
+        // Offer to re-fit the saved shot instead of discarding the run (see finishCalculation).
+        setCanFinishCalc(true);
+        if (e instanceof TypeError) {
+          // fetch() rejects with a TypeError ("Failed to fetch") on a lost connection — common on a
+          // phone (Wi-Fi sleep/roam) and right after a long run. Not a real failure of the run.
+          pushLog(
+            t`Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result.`,
+            'warn',
+          );
+          setStep(STEP.ERROR);
+          await endSession();
+        } else {
+          await fail(e.message);
+        }
       }
     },
-    [waitForSavedShot, detachListeners, pushLog, currentCoeffs, fail],
+    [waitForSavedShot, detachListeners, pushLog, currentCoeffs, fail, endSession],
   );
+
+  // Recovery from a finalize failure: the run is already saved on the machine, so re-fetch and re-fit
+  // it without re-pumping. Reuses the normal capture path, which re-finds the shot by preIds (the id
+  // may never have been learned if the drop hit the very first request).
+  const finishCalculation = useCallback(async () => {
+    if (step === STEP.ANALYZING) return;
+    pushLog(t`Reading the saved run back and calculating...`);
+    await captureFromLog(preIdsRef.current);
+  }, [step, pushLog, captureFromLog]);
 
   const stopAndCapture = useCallback(() => {
     if (!pumpingRef.current || capturingRef.current) return;
@@ -465,6 +491,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       setSaved(false);
       setReviewPoint(null);
       reviewPointRef.current = null;
+      setCanFinishCalc(false);
       sessionRef.current = true;
 
       const needMeasure = modes[0] === 'measure' || modes[1] === 'measure';
@@ -539,6 +566,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     pumpingRef.current = true;
     measuringRef.current = false;
     setMeasuring(false);
+    setCanFinishCalc(false);
     setStep(STEP.PUMPING);
 
     // Settle phase: show accumulating water, but don't capture until the user presses Measure. A
@@ -643,6 +671,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     setResults(null);
     setSaved(false);
     setSaving(false);
+    setCanFinishCalc(false);
     setLogs([]);
     loadStored();
   }, [endSession, loadStored]);
@@ -741,6 +770,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     logs,
     saving,
     saved,
+    canFinishCalc,
     busy,
     hasCapture,
     canBegin,
@@ -756,6 +786,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     acceptMeasured,
     reviewKeepCurrent,
     reviewRedo,
+    finishCalculation,
     cancel,
     reset: cancel,
     apply,
