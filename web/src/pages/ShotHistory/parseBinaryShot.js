@@ -224,6 +224,14 @@ export function parseBinaryShot(arrayBuffer, id) {
     if (shotSettings.settingsVersion >= 2) {
       shotSettings.pressureOffsetPMax = view.getFloat32(settingsOffset + 32, true);
     }
+    // settingsVersion 3 (test build) appends the valve-calibration counter. Under the multipoint
+    // model (modelVersion 2) the curve does not fit the header, so intercept/slope/cap are zero -
+    // deliberately "not applicable" rather than a line that never ran - and this counter is what
+    // identifies which calibration was in force. What the firmware actually applied is still
+    // exact per sample in po, and po against fl traces the curve over the flows the shot used.
+    if (shotSettings.settingsVersion >= 3 && view.byteLength >= settingsOffset + 38) {
+      shotSettings.pressureOffsetCalId = view.getUint16(settingsOffset + 36, true);
+    }
   }
 
   // The original hardware-scale v6 used 26-byte records with 16-bit ticks.

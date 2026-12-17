@@ -20,6 +20,13 @@ import {
 import { CleaningSection } from './CleaningSection.jsx';
 import { validateTankCalibration } from '../../../utils/waterLevel.js';
 import { fitTwoPointCoeffs } from '../../../utils/pumpFlowCalibration.js';
+import {
+  parseValveCurve,
+  valveCurveError,
+  valveCurveAt,
+  segmentOutliers,
+  twoPointFromCurve,
+} from '../../../utils/valveCurve.js';
 
 const gearpumpAddon = computed(() => machine.value.capabilities.gearpumpAddon);
 const ledControl = computed(() => machine.value.capabilities.ledControl);
@@ -153,7 +160,7 @@ function ValveCalibrationPreview({ line }) {
   );
 }
 
-function ValveCalibrationFields({ formData, onChange }) {
+function ValveCalibrationFields({ formData, onChange, setField }) {
   const { t } = useLingui();
   const line = valveLine(formData);
   return (
@@ -175,7 +182,7 @@ function ValveCalibrationFields({ formData, onChange }) {
         </Trans>
       </p>
       {[1, 2].map(n => (
-        <div key={n} className='mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2'>
+        <div key={n} className='mb-2 grid grid-cols-1 gap-2 sm:grid-cols-3'>
           <InputGroupField
             label={t`Point ${n} pressure`}
             htmlFor={`valveCalP${n}`}
@@ -209,6 +216,22 @@ function ValveCalibrationFields({ formData, onChange }) {
               onChange={onChange(`valveCalF${n}`)}
             />
           </InputGroupField>
+          <InputGroupField
+            label={t`Point ${n} temperature`}
+            htmlFor={`valveCalT${n}`}
+            unit='°C'
+            noMargin
+          >
+            <input
+              id={`valveCalT${n}`}
+              name={`valveCalT${n}`}
+              type='number'
+              step='0.001'
+              className='grow'
+              value={formData[`valveCalT${n}`]}
+              onChange={onChange(`valveCalT${n}`)}
+            />
+          </InputGroupField>
         </div>
       ))}
       <p className='mt-3 mb-2 text-xs opacity-70'>
@@ -218,7 +241,7 @@ function ValveCalibrationFields({ formData, onChange }) {
           above Point 2, Point 2 was never actually reached — redo it lower.
         </Trans>
       </p>
-      <div className='mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2'>
+      <div className='mb-2 grid grid-cols-1 gap-2 sm:grid-cols-3'>
         <InputGroupField
           label={t`Pressure at 100% pump`}
           htmlFor='valveCalPMax'
@@ -252,6 +275,22 @@ function ValveCalibrationFields({ formData, onChange }) {
             onChange={onChange('valveCalFMax')}
           />
         </InputGroupField>
+        <InputGroupField
+          label={t`Temperature at 100% pump`}
+          htmlFor='valveCalTMax'
+          unit='°C'
+          noMargin
+        >
+          <input
+            id='valveCalTMax'
+            name='valveCalTMax'
+            type='number'
+            step='0.001'
+            className='grow'
+            value={formData.valveCalTMax}
+            onChange={onChange('valveCalTMax')}
+          />
+        </InputGroupField>
       </div>
       {line.error ? (
         <div className='mt-2 text-xs'>
@@ -277,6 +316,337 @@ function ValveCalibrationFields({ formData, onChange }) {
         </div>
       ) : (
         <ValveCalibrationPreview line={line} />
+      )}
+      <TwoPointFromSweep formData={formData} setField={setField} />
+    </div>
+  );
+}
+
+// --- multi-point (piecewise) valve model -------------------------------------------------------
+
+// The curve is held in the form as the single CSV string the firmware stores, but it is edited as
+// a grid, so the cells keep their raw text while they are being typed: re-formatting on every
+// keystroke would fight the user (typing "5." would become "5.000"). The CSV pushed back is built
+// from that raw text, and the firmware rounds it on save.
+const CURVE_FIELDS = [
+  { key: 'drop', unit: 'bar' },
+  { key: 'flow', unit: 'g/s' },
+  { key: 'temp', unit: '°C' },
+];
+
+function rowsFromCsv(csv) {
+  const parsed = parseValveCurve(csv);
+  if (!parsed) {
+    // Nothing on record: offer two points and a cap, the smallest useful curve.
+    return [emptyCurveRow(), emptyCurveRow(), emptyCurveRow()];
+  }
+  return parsed.map(p => ({
+    drop: String(p.drop),
+    flow: String(p.flow),
+    temp: Number.isFinite(p.temp) ? String(p.temp) : '',
+  }));
+}
+
+function emptyCurveRow() {
+  return { drop: '', flow: '', temp: '' };
+}
+
+function csvFromRows(rows) {
+  return rows
+    .map(r => (r.temp === '' ? `${r.drop},${r.flow}` : `${r.drop},${r.flow},${r.temp}`))
+    .join(';');
+}
+
+function ValveCurveError({ error }) {
+  switch (error.error) {
+    case 'too-few-points':
+      return <Trans>A curve needs at least two points plus the 100% pump point.</Trans>;
+    case 'too-many-points':
+      return <Trans>Too many points for the model to hold.</Trans>;
+    case 'point-incomplete':
+      return <Trans>Point {error.index + 1} is missing a pressure or a flow.</Trans>;
+    case 'point-out-of-range':
+      return <Trans>Point {error.index + 1} is outside any plausible valve reading.</Trans>;
+    case 'first-flow-missing':
+      return (
+        <Trans>
+          The first point&apos;s flow must be above zero. If nothing flowed there, the valve cracks
+          open above that pressure — drop that point.
+        </Trans>
+      );
+    case 'first-drop-missing':
+      return <Trans>The first point&apos;s pressure must be above zero.</Trans>;
+    case 'flow-order':
+      return (
+        <Trans>
+          Flow must rise from point to point. Point {error.index + 1} is not above the one before
+          it.
+        </Trans>
+      );
+    case 'drop-order':
+      return (
+        <Trans>
+          Pressure must not fall as flow rises. Point {error.index + 1} is below the one before it.
+        </Trans>
+      );
+    case 'chord-implausible':
+      return (
+        <Trans>
+          Across the whole curve the pressure rises {error.chord.toFixed(2)} bar per g/s, which is
+          not a valve. Check the points.
+        </Trans>
+      );
+    default:
+      return <Trans>This curve cannot be used.</Trans>;
+  }
+}
+
+function ValveCurvePreview({ points }) {
+  const cap = points[points.length - 1];
+  const sample = [0.5, 1.0, 1.5, 2.0, 2.5].filter(q => q < cap.flow);
+  return (
+    <div className='mt-2 text-xs opacity-70'>
+      <Trans>
+        {points.length} points, flat below {points[0].flow.toFixed(2)} g/s and capped at{' '}
+        {cap.drop.toFixed(2)} bar from {cap.flow.toFixed(2)} g/s.
+      </Trans>
+      {sample.length > 0 && (
+        <div className='mt-1'>
+          <Trans>Offset applied:</Trans>{' '}
+          {sample.map(q => `${q.toFixed(1)} g/s → ${valveCurveAt(points, q).toFixed(2)} bar`).join(', ')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A segment whose slope is far out of line with its neighbours is usually a noisy measurement
+// rather than the valve. It is advisory only: each point is load-bearing for the two segments it
+// joins, so it is worth seeing, but an unusual segment can be real and must not block a save.
+function ValveCurveOutliers({ points }) {
+  const flagged = segmentOutliers(points);
+  if (flagged.length === 0) return null;
+  return (
+    <div className='text-warning mt-2 text-xs'>
+      <Trans>
+        Check the measurement at{' '}
+        {flagged.map(f => `point ${f.index + 1}`).join(', ')} — that segment is well out of line
+        with the rest of the curve.
+      </Trans>
+    </div>
+  );
+}
+
+function ValveCurveFields({ formData, setField }) {
+  const { t } = useLingui();
+  const stored = formData.valveCurve ?? '';
+  const [rows, setRows] = useState(() => rowsFromCsv(stored));
+  // What we last wrote into the form. Anything else arriving in valveCurve came from outside
+  // this grid — a calibration run, or settings reloaded — so the grid resyncs to it.
+  const pushed = useRef(stored);
+  useEffect(() => {
+    if (stored !== pushed.current) {
+      setRows(rowsFromCsv(stored));
+      pushed.current = stored;
+    }
+  }, [stored]);
+
+  const push = next => {
+    setRows(next);
+    const csv = csvFromRows(next);
+    pushed.current = csv;
+    setField('valveCurve', csv);
+  };
+  const setCell = (i, key, value) => push(rows.map((r, n) => (n === i ? { ...r, [key]: value } : r)));
+  const addPoint = () => push([...rows, emptyCurveRow()]);
+  const removePoint = () => (rows.length > 2 ? push(rows.slice(0, -1)) : undefined);
+
+  const points = parseValveCurve(csvFromRows(rows));
+  const problem = points ? valveCurveError(points) : { error: 'point-incomplete', index: 0 };
+
+  const label = { drop: t`Pressure`, flow: t`Flow`, temp: t`Temperature` };
+
+  return (
+    <div className='border-base-content/10 mt-2 rounded-lg border p-3'>
+      <p className='mb-3 text-xs opacity-70'>
+        <Trans>
+          The measured drop-vs-flow curve. Run Mushroom Valve Calibration under Calibration to fill
+          this automatically, or type points in by hand, lowest flow first. The last column is the
+          reading with the pump pinned at 100% — the most drop the valve can produce, and where the
+          offset is capped.
+        </Trans>
+      </p>
+      <div className='overflow-x-auto'>
+        <table className='table-xs table'>
+          <thead>
+            <tr>
+              <th />
+              {rows.map((_, i) => (
+                <th key={i} className='text-center font-normal'>
+                  {i === rows.length - 1 ? <Trans>100% Pump</Trans> : `P${i + 1}`}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {CURVE_FIELDS.map(f => (
+              <tr key={f.key}>
+                <th className='text-xs font-normal whitespace-nowrap'>
+                  {label[f.key]} <span className='opacity-60'>({f.unit})</span>
+                </th>
+                {rows.map((r, i) => (
+                  <td key={i}>
+                    <input
+                      type='number'
+                      step='0.001'
+                      aria-label={`${label[f.key]} ${i === rows.length - 1 ? t`100% Pump` : `P${i + 1}`}`}
+                      className='input input-xs w-20'
+                      value={r[f.key]}
+                      onChange={e => setCell(i, f.key, e.currentTarget.value)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className='mt-2 flex gap-2'>
+        <button type='button' className='btn btn-xs' onClick={addPoint}>
+          <Trans>Add point</Trans>
+        </button>
+        <button
+          type='button'
+          className='btn btn-xs'
+          onClick={removePoint}
+          disabled={rows.length <= 2}
+        >
+          <Trans>Remove last</Trans>
+        </button>
+      </div>
+      {problem ? (
+        <div className='mt-2 text-xs'>
+          <div className='text-error'>
+            <ValveCurveError error={problem} />
+          </div>
+          <div className='mt-1 opacity-70'>
+            <Trans>
+              Save this and the machine will use the fixed Pressure Offset above, not the curve.
+            </Trans>
+          </div>
+        </div>
+      ) : (
+        <>
+          <ValveCurvePreview points={points} />
+          <ValveCurveOutliers points={points} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// Which model the offset follows. Both keep their own numbers, so switching back and forth never
+// loses a calibration, and the sweep always fills the multipoint curve whichever is selected.
+function ValveModelSelector({ formData, setField }) {
+  const multipoint = !!formData.pressureOffsetMultipoint;
+  return (
+    <div className='mt-2 flex flex-col gap-1'>
+      <label className='flex cursor-pointer items-center gap-2 text-sm'>
+        <input
+          type='radio'
+          name='valveModel'
+          className='radio radio-xs'
+          checked={!multipoint}
+          onChange={() => setField('pressureOffsetMultipoint', false)}
+        />
+        <Trans>Two point calibration</Trans>
+      </label>
+      <label className='flex cursor-pointer items-center gap-2 text-sm'>
+        <input
+          type='radio'
+          name='valveModel'
+          className='radio radio-xs'
+          checked={multipoint}
+          onChange={() => setField('pressureOffsetMultipoint', true)}
+        />
+        <Trans>Multipoint calibration</Trans>
+      </label>
+    </div>
+  );
+}
+
+// The two-point line distilled from the swept curve: nearest 1 g/s and nearest 2 g/s, plus the
+// cap. Those bracket the 0.5-2.0 g/s band a shot lives in, which is where the line has to be
+// right; a chord fitted wider than the shot uses comes out too shallow.
+//
+// Filling is automatic only when the two-point fields are empty - there is nothing to lose then.
+// Once they hold numbers it takes the button, so a sweep can never silently overwrite something
+// typed by hand. Same reasoning as Recalculate coefficients on the pump-cal points.
+function TwoPointFromSweep({ formData, setField }) {
+  const points = parseValveCurve(formData.valveCurve ?? '');
+  const usable = points && valveCurveError(points) === null ? twoPointFromCurve(points) : null;
+  const filledOnce = useRef(false);
+
+  const fields = useCallback(
+    pick => ({
+      valveCalP1: pick.p1.drop.toFixed(3),
+      valveCalF1: pick.p1.flow.toFixed(3),
+      valveCalT1: Number.isFinite(pick.p1.temp) ? pick.p1.temp.toFixed(3) : '0.000',
+      valveCalP2: pick.p2.drop.toFixed(3),
+      valveCalF2: pick.p2.flow.toFixed(3),
+      valveCalT2: Number.isFinite(pick.p2.temp) ? pick.p2.temp.toFixed(3) : '0.000',
+      valveCalPMax: pick.cap.drop.toFixed(3),
+      valveCalFMax: pick.cap.flow.toFixed(3),
+      valveCalTMax: Number.isFinite(pick.cap.temp) ? pick.cap.temp.toFixed(3) : '0.000',
+    }),
+    [],
+  );
+
+  const apply = useCallback(() => {
+    if (!usable) return;
+    const next = fields(usable);
+    for (const [key, value] of Object.entries(next)) setField(key, value);
+  }, [usable, fields, setField]);
+
+  const blank = ['valveCalP1', 'valveCalF1', 'valveCalP2', 'valveCalF2'].every(k => {
+    const v = Number.parseFloat(formData[k]);
+    return !Number.isFinite(v) || v === 0;
+  });
+
+  useEffect(() => {
+    if (usable && blank && !filledOnce.current) {
+      filledOnce.current = true;
+      apply();
+    }
+  }, [usable, blank, apply]);
+
+  if (!usable) return null;
+
+  const current = fields(usable);
+  const matches = Object.entries(current).every(([key, value]) => {
+    const a = Number.parseFloat(formData[key]);
+    const b = Number.parseFloat(value);
+    return Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) < 0.0005 : true;
+  });
+
+  return (
+    <div className='mt-2 text-xs'>
+      {matches ? (
+        <span className='opacity-70'>
+          <Trans>These two points were taken from the measured curve.</Trans>
+        </span>
+      ) : (
+        <div className='flex flex-wrap items-center gap-2'>
+          <span className='opacity-70'>
+            <Trans>
+              These points differ from the measured curve. The curve is still on record and is used
+              if you switch to Multipoint.
+            </Trans>
+          </span>
+          <button type='button' className='btn btn-xs' onClick={apply}>
+            <Trans>Fill from sweep</Trans>
+          </button>
+        </div>
       )}
     </div>
   );
@@ -858,7 +1228,18 @@ export function MachineTab({ formData, onChange, setField, profiles = [], pumpMo
                       helpText={t`A spring-loaded mushroom valve's drop grows with the flow through it, so a single number is only correct at one flow rate. Enable this to enter measured points instead. Leave off for a 3-way solenoid or a fixed offset. Calibrate Pump Flow Coefficients above first — this mode reads the firmware's flow estimate, so the offset is only as accurate as that model.`}
                     />
                     {formData.pressureOffsetFlowDerived && (
-                      <ValveCalibrationFields formData={formData} onChange={onChange} />
+                      <>
+                        <ValveModelSelector formData={formData} setField={setField} />
+                        {formData.pressureOffsetMultipoint ? (
+                          <ValveCurveFields formData={formData} setField={setField} />
+                        ) : (
+                          <ValveCalibrationFields
+                            formData={formData}
+                            onChange={onChange}
+                            setField={setField}
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 )}

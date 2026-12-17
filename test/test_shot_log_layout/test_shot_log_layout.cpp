@@ -62,8 +62,10 @@ void test_v9_field_offsets() {
     TEST_ASSERT_EQUAL_UINT32(490, offsetof(ShotLogHeader, firmwareBuildId));
     // Appended after the v9 block, so every offset above is unchanged.
     TEST_ASSERT_EQUAL_UINT32(494, offsetof(ShotLogHeader, pressureOffsetPMax));
+    // Appended again for the multipoint model, so 494 and everything above it are still unmoved.
+    TEST_ASSERT_EQUAL_UINT32(498, offsetof(ShotLogHeader, pressureOffsetCalId));
     // The snapshot must stay inside the padding it was carved from.
-    TEST_ASSERT_EQUAL_UINT32(498, offsetof(ShotLogHeader, reserved_v10));
+    TEST_ASSERT_EQUAL_UINT32(500, offsetof(ShotLogHeader, reserved_v11));
 }
 
 void test_settings_snapshot_absent_in_old_files() {
