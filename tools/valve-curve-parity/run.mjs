@@ -90,8 +90,13 @@ for (let n = 0; n < 4000; n++) {
 
 const work = mkdtempSync(join(tmpdir(), 'valve-parity-'));
 const bin = join(work, 'probe');
+// -ffp-contract=off matters. At -O2 a compiler may contract `a + t * (b - a)` into a single FMA,
+// which rounds once instead of twice; JavaScript cannot do that, so the two drift apart by ~5e-7
+// bar on a runner whose g++ contracts and ~5e-9 on one that does not. That is physically nothing,
+// but it is the difference between a check that is stable and one that goes red on a toolchain
+// bump. Turning contraction off keeps the arithmetic step-for-step identical to the page's.
 execFileSync('g++', [
-  '-std=c++17', '-Wall', '-Wextra', '-O2',
+  '-std=c++17', '-Wall', '-Wextra', '-O2', '-ffp-contract=off',
   '-I', join(repo, 'src'),
   '-o', bin,
   join(here, 'probe.cpp'),
@@ -135,7 +140,11 @@ for (let i = 0; i < cases.length; i++) {
     worst = delta;
     worstCase = { csv, flow, fw, page };
   }
-  if (delta > 1e-6) {
+  // Headroom over the ~1e-9 the matched arithmetic actually achieves, so a compiler difference
+  // cannot turn this red on its own. It costs nothing: the divergences this exists to catch — a
+  // guard in one and not the other, a different formula — are tenths of a bar, and a verdict
+  // mismatch is compared exactly above. For scale, the shot log stores pressure to 0.1 bar.
+  if (delta > 1e-5) {
     if (mismatches < 20) {
       console.error(`VALUE mismatch: csv=${JSON.stringify(csv)} flow=${flow} firmware=${fw} page=${page}`);
     }
