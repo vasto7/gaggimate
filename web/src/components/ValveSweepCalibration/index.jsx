@@ -5,6 +5,7 @@ import LogPanel from '../PumpFlowCalibration/LogPanel.jsx';
 import { SWEEP_STEP } from './constants.js';
 import { useValveSweepCalibration } from './useValveSweepCalibration.js';
 import { valveCurveAt } from '../../utils/valveCurve.js';
+import { SWEEP_PHASE } from '../../utils/valveSweepRun.js';
 
 const connected = computed(() => machine.value.connected);
 
@@ -17,9 +18,11 @@ function Progress({ active }) {
         <Trans>Step {bar} bar</Trans>
       </div>
       <div className='mt-1 opacity-70'>
-        {active.phase === 'settling' && <Trans>Letting the pressure settle...</Trans>}
-        {active.phase === 'probing' && <Trans>Checking whether the valve passes anything...</Trans>}
-        {active.phase === 'measuring' && (
+        {active.phase === SWEEP_PHASE.SETTLING && <Trans>Letting the pressure settle...</Trans>}
+        {active.phase === SWEEP_PHASE.PROBING && (
+          <Trans>Checking whether the valve passes anything...</Trans>
+        )}
+        {active.phase === SWEEP_PHASE.MEASURING && (
           <Trans>
             Measuring: {active.grams.toFixed(1)} g in {active.seconds.toFixed(0)} s
           </Trans>
