@@ -159,11 +159,22 @@ void ShotHistoryPlugin::record() {
                 // value actually applied.
                 Settings &shotSettings = controller->getSettings();
                 const bool flowDerived = shotSettings.isPressureOffsetFlowDerived();
-                header.settingsVersion = 2;
+                // The multipoint curve is the model when it is selected AND the feature is on.
+                const bool multipoint = flowDerived && shotSettings.isPressureOffsetMultipoint();
+                header.settingsVersion = 3;
                 header.pressureOffsetMode = flowDerived ? 1 : 0;
-                header.pressureOffsetModelVersion = 1;
+                header.pressureOffsetModelVersion = multipoint ? 2 : 1;
                 header.settingsFlags = 0;
-                if (flowDerived) {
+                header.pressureOffsetCalId = static_cast<uint16_t>(shotSettings.getValveCurveId());
+                if (multipoint) {
+                    // The curve does not fit the header (see shot_log_format.h), and a best-fit
+                    // line through it would be a plausible-looking number that never ran - the
+                    // exact failure this project has been bitten by twice. Zero reads as "not
+                    // applicable"; modelVersion 2 says why, and calId says which curve.
+                    header.pressureOffsetSlope = 0.0f;
+                    header.pressureOffsetIntercept = 0.0f;
+                    header.pressureOffsetPMax = 0.0f;
+                } else if (flowDerived) {
                     // Same two lines as ValveOffset.h; the guards live there and po is the record
                     // of what they decided.
                     const float slope = (shotSettings.getValveCalP2() - shotSettings.getValveCalP1()) /

@@ -509,6 +509,28 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setValveCalPMax(request->arg("valveCalPMax").toFloat());
             if (request->hasArg("valveCalFMax"))
                 settings->setValveCalFMax(request->arg("valveCalFMax").toFloat());
+            if (request->hasArg("valveCalT1"))
+                settings->setValveCalT1(request->arg("valveCalT1").toFloat());
+            if (request->hasArg("valveCalT2"))
+                settings->setValveCalT2(request->arg("valveCalT2").toFloat());
+            if (request->hasArg("valveCalTMax"))
+                settings->setValveCalTMax(request->arg("valveCalTMax").toFloat());
+            if (request->hasArg("pressureOffsetMultipoint"))
+                settings->setPressureOffsetMultipoint(parseBoolArg(request->arg("pressureOffsetMultipoint")));
+            if (request->hasArg("valveCurve")) {
+                const String postedCurve = request->arg("valveCurve");
+                // Bump the calibration counter only when the curve actually changes. The settings
+                // page posts every field on any save, so incrementing unconditionally would climb
+                // on unrelated edits and the number in each shot header would stop meaning
+                // anything. 0 is reserved for "no curve ever saved", so the wrap skips it.
+                if (postedCurve != settings->getValveCurve()) {
+                    settings->setValveCurve(postedCurve);
+                    int nextCurveId = settings->getValveCurveId() + 1;
+                    if (nextCurveId > 65535 || nextCurveId < 1)
+                        nextCurveId = 1;
+                    settings->setValveCurveId(nextCurveId);
+                }
+            }
             if (request->hasArg("pressureScaling"))
                 settings->setPressureScaling(request->arg("pressureScaling").toFloat());
             if (request->hasArg("scaleFactor1") || request->hasArg("scaleFactor2")) {
@@ -867,6 +889,12 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["valveCalF2"] = String(settings.getValveCalF2(), 3);
     doc["valveCalPMax"] = String(settings.getValveCalPMax(), 3);
     doc["valveCalFMax"] = String(settings.getValveCalFMax(), 3);
+    doc["valveCalT1"] = String(settings.getValveCalT1(), 3);
+    doc["valveCalT2"] = String(settings.getValveCalT2(), 3);
+    doc["valveCalTMax"] = String(settings.getValveCalTMax(), 3);
+    doc["pressureOffsetMultipoint"] = settings.isPressureOffsetMultipoint();
+    doc["valveCurve"] = settings.getValveCurve();
+    doc["valveCurveId"] = settings.getValveCurveId();
     // Pump-flow calibration points, served at 3 dp for the same reason as the valve points above.
     doc["pumpCalP1"] = String(settings.getPumpCalP1(), 3);
     doc["pumpCalF1"] = String(settings.getPumpCalF1(), 3);
