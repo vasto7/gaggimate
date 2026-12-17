@@ -41,3 +41,11 @@ jobs:
       - name: Run web unit tests
         working-directory: web
         run: npm test
+      - name: Valve-curve firmware/page parity
+        # The settings page carries its own copy of the piecewise valve model so it can preview
+        # the offset and warn when the firmware would fall back. Every post-review defect in the
+        # flow-offset PR was those two disagreeing - a guard in one and not the other, or double
+        # vs float rounding landing a value on the far side of a bound. This compiles the firmware
+        # header behind a probe and requires both to agree on every case, fall-backs included.
+        # Needs only node and g++, both already on the runner.
+        run: node tools/valve-curve-parity/run.mjs
