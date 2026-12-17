@@ -19,6 +19,7 @@ export const CHECKBOX_KEYS = [
   'autowakeupEnabled',
   'smartGrindToggle',
   'pressureOffsetFlowDerived',
+  'pressureOffsetMultipoint',
 ];
 
 export function splitPidString(pidString) {

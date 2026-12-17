@@ -31,10 +31,32 @@ constexpr float DEFAULT_VALVE_CAL_P2 = 6.0f;   // suggested second calibration p
 constexpr float DEFAULT_VALVE_CAL_F2 = 0.0f;   // measured flow there (g/s); 0 = not calibrated
 constexpr float DEFAULT_VALVE_CAL_PMAX = 0.0f; // pressure at 100% pump duty (bar); 0 = not calibrated
 constexpr float DEFAULT_VALVE_CAL_FMAX = 0.0f; // flow at 100% pump duty (g/s); checked by the settings page
+// Measurement temperatures for the three two-point-mode points, in degrees C. Record only - the
+// model does not read them - but viscosity moves the measured flow, so they are what lets a
+// calibration be reproduced or explained. 0 = not recorded. Mirrors the pump cal's pct1/pct2.
+constexpr float DEFAULT_VALVE_CAL_T1 = 0.0f;
+constexpr float DEFAULT_VALVE_CAL_T2 = 0.0f;
+constexpr float DEFAULT_VALVE_CAL_TMAX = 0.0f;
 // Plausibility band for the derived slope, bar per g/s. Outside this the calibration is almost
 // certainly a typo (e.g. two flows one digit apart) and is rejected on save.
 constexpr float VALVE_CAL_MIN_SLOPE = 0.3f;
 constexpr float VALVE_CAL_MAX_SLOPE = 2.0f;
+// Multi-point (piecewise) valve-drop model. The two-point line above is a chord through a curve
+// that is genuinely curved, so it is correct only where it crosses the real characteristic. When
+// the multipoint model is selected the offset instead follows a measured drop-vs-flow curve, held
+// as a CSV of "drop,flow" pairs (see ValveCurve.h). The line above is kept and remains selectable.
+constexpr bool DEFAULT_PRESSURE_OFFSET_MULTIPOINT = false;
+constexpr char DEFAULT_VALVE_CURVE[] = "";  // empty = no curve measured
+constexpr int DEFAULT_VALVE_CURVE_ID = 0;   // calibration counter, stamped into each shot's header
+constexpr int VALVE_CURVE_MAX_POINTS = 16;  // including the 100%-duty cap point, which is the last
+// Loose sanity bounds for the whole curve. Deliberately NOT the per-segment equivalent of the
+// band above: this valve's own measured segments run 1.74, 0.71, 0.79, 0.46, 0.20, 0.74, 1.00
+// bar per g/s, so a per-segment 0.3-2.0 band would reject the real machine. These apply to the
+// overall chord only, and exist to catch nonsense rather than to judge valve shape.
+constexpr float VALVE_CURVE_MIN_SLOPE = 0.05f; // bar per g/s, first point to last
+constexpr float VALVE_CURVE_MAX_SLOPE = 5.0f;
+constexpr float VALVE_CURVE_MAX_DROP = 20.0f; // bar; beyond this the figure is not a valve drop
+constexpr float VALVE_CURVE_MAX_FLOW = 20.0f; // g/s
 constexpr float DEFAULT_PRESSURE_SCALING = 16.0f;
 constexpr char DEFAULT_PID[] = "58.397,1.027,249.055,0.0";
 constexpr int DEFAULT_HEATER_HANDOVER_MS = 50;

@@ -125,8 +125,19 @@ struct ShotLogHeader {
     // rather than inserted, so everything above keeps its v9 offsets and a v9 reader is unaffected.
     float pressureOffsetPMax;
 
+    // TEST BUILD (settingsVersion >= 3): which valve calibration was in force. The multipoint
+    // model is a curve of up to sixteen (drop, flow) pairs; at 8 bytes a pair as floats, or 4 as
+    // scaled 16-bit values, it does not fit the bytes left here, and growing the header would
+    // change the on-disk format for every user and break every reader. So the header carries this
+    // counter instead, bumped each time the curve is saved: a shot says "curve #7", and if the
+    // machine now says #9 you know not to read today's curve as the one that ran. What the
+    // firmware actually applied is not in doubt either way - that is the per-sample po, and po
+    // plotted against fl reconstructs the curve's shape over the flow range the shot visited.
+    // Appended rather than inserted, so every v9/v10 offset above is unmoved.
+    uint16_t pressureOffsetCalId;
+
     // Future expansion - pad to 512 bytes total
-    uint8_t reserved_v10[14]; // Manual padding to reach 512 bytes
+    uint8_t reserved_v11[12]; // Manual padding to reach 512 bytes
 };
 #pragma pack(pop)
 

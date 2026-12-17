@@ -192,6 +192,33 @@ void Settings::setValveCalPMax(const float pMax) { valveCalPMax.set(pMax); }
 
 void Settings::setValveCalFMax(const float fMax) { valveCalFMax.set(fMax); }
 
+void Settings::setValveCalT1(const float t1) { valveCalT1.set(t1); }
+
+void Settings::setValveCalT2(const float t2) { valveCalT2.set(t2); }
+
+void Settings::setValveCalTMax(const float tMax) { valveCalTMax.set(tMax); }
+
+void Settings::setPressureOffsetMultipoint(const bool multipoint) { pressureOffsetMultipoint.set(multipoint); }
+
+void Settings::setValveCurve(const String &curve) {
+    valveCurve.set(curve);
+    valveCurveCacheDirty = true;
+}
+
+void Settings::setValveCurveId(const int id) { valveCurveId.set(id); }
+
+// Lazily parsed so this does not depend on when the registry finishes loading from NVS. A curve
+// that fails to parse is left empty, which valveCurveValid() rejects and the offset falls back on.
+const ValveCurve &Settings::getValveCurveParsed() const {
+    if (valveCurveCacheDirty) {
+        if (!valveCurveParse(valveCurve.get().c_str(), valveCurveCache)) {
+            valveCurveCache.count = 0;
+        }
+        valveCurveCacheDirty = false;
+    }
+    return valveCurveCache;
+}
+
 void Settings::setPressureScaling(const float pressure_scaling) { pressureScaling.set(pressure_scaling); }
 
 void Settings::setScaleFactors(float scale_factor_1, float scale_factor_2) {

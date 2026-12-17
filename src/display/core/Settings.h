@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cmath>
 #include <display/core/Property.h>
+#include <display/core/ValveCurve.h>
 #include <display/core/constants.h>
 #include <display/core/utils.h>
 #include <esp_err.h>
@@ -219,6 +220,16 @@ class Settings {
     float getValveCalF2() const { return valveCalF2.get(); }
     float getValveCalPMax() const { return valveCalPMax.get(); }
     float getValveCalFMax() const { return valveCalFMax.get(); }
+    float getValveCalT1() const { return valveCalT1.get(); }
+    float getValveCalT2() const { return valveCalT2.get(); }
+    float getValveCalTMax() const { return valveCalTMax.get(); }
+    bool isPressureOffsetMultipoint() const { return pressureOffsetMultipoint.get(); }
+    String getValveCurve() const { return valveCurve.get(); }
+    int getValveCurveId() const { return valveCurveId.get(); }
+    // The parsed curve, cached. valveCurveOffsetAt() runs for every pressure sample and every
+    // pump-target update, and Property<String>::get() returns a copy, so neither the parse nor
+    // the copy may happen in that path. Re-parsed only when the setting is written.
+    const ValveCurve &getValveCurveParsed() const;
     float getPumpCalP1() const { return pumpCalP1.get(); }
     float getPumpCalF1() const { return pumpCalF1.get(); }
     float getPumpCalP2() const { return pumpCalP2.get(); }
@@ -405,6 +416,12 @@ class Settings {
     void setValveCalF2(float f2);
     void setValveCalPMax(float pMax);
     void setValveCalFMax(float fMax);
+    void setValveCalT1(float t1);
+    void setValveCalT2(float t2);
+    void setValveCalTMax(float tMax);
+    void setPressureOffsetMultipoint(bool multipoint);
+    void setValveCurve(const String &curve);
+    void setValveCurveId(int id);
     void setPumpCalP1(float p1);
     void setPumpCalF1(float f1);
     void setPumpCalP2(float p2);
@@ -558,6 +575,18 @@ class Settings {
     Property<float> valveCalPMax{registry, "vcpm", DEFAULT_VALVE_CAL_PMAX};
     // Read by the settings page only; the offset calculation uses the pressure above.
     Property<float> valveCalFMax{registry, "vcfm", DEFAULT_VALVE_CAL_FMAX};
+    // Measurement temperatures, record only (see constants.h).
+    Property<float> valveCalT1{registry, "vct1", DEFAULT_VALVE_CAL_T1};
+    Property<float> valveCalT2{registry, "vct2", DEFAULT_VALVE_CAL_T2};
+    Property<float> valveCalTMax{registry, "vctm", DEFAULT_VALVE_CAL_TMAX};
+    // Multi-point model: the selector, the curve itself as one CSV string (so the whole curve
+    // lands in a single registry write and can never be read half-applied), and the calibration
+    // counter stamped into each shot's header so a log can be matched to the curve that ran it.
+    Property<bool> pressureOffsetMultipoint{registry, "pofmp", DEFAULT_PRESSURE_OFFSET_MULTIPOINT};
+    Property<String> valveCurve{registry, "vcrv", DEFAULT_VALVE_CURVE};
+    Property<int> valveCurveId{registry, "vcid", DEFAULT_VALVE_CURVE_ID};
+    mutable ValveCurve valveCurveCache{};
+    mutable bool valveCurveCacheDirty = true;
     Property<float> pressureScaling{registry, "ps", DEFAULT_PRESSURE_SCALING};
     Property<float> scaleFactor1{registry, "sf1", 0.0f};
     Property<float> scaleFactor2{registry, "sf2", 0.0f};

@@ -5,6 +5,7 @@ import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
+import ValveSweepCalibration from '../../../components/ValveSweepCalibration/index.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
 
 export function CalibrationTab({ formData, setField }) {
@@ -220,6 +221,22 @@ export function CalibrationTab({ formData, setField }) {
         <PumpFlowCalibration
           currentCoeffs={formData.pumpModelCoeffs}
           onApplied={coeffs => setField('pumpModelCoeffs', coeffs)}
+        />
+      </Section>
+
+      {/* Mushroom valve sweep. Measures the valve's drop-vs-flow curve for the flow-derived
+          pressure offset. Calibrate the pump flow model first: the offset is evaluated from the
+          firmware's flow estimate, so it is only as good as that model. */}
+      <Section title={t`Mushroom Valve Calibration`} className='h-full'>
+        <ValveSweepCalibration
+          currentCoeffs={formData.pumpModelCoeffs}
+          onApplied={(csv, fresh) => {
+            setField('valveCurve', csv);
+            setField('pressureOffsetMultipoint', true);
+            if (fresh && typeof fresh.valveCurveId !== 'undefined') {
+              setField('valveCurveId', fresh.valveCurveId);
+            }
+          }}
         />
       </Section>
     </div>

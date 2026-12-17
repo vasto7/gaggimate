@@ -8,6 +8,7 @@
 #include <cmath>
 #include <ctime>
 #include <display/config.h>
+#include <display/core/ValveCurve.h>
 #include <display/core/ValveOffset.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
@@ -1447,6 +1448,12 @@ float Controller::getEffectivePressureOffset() const {
     // so the offset is zero for the duration of the run — nothing is written to settings.
     if (ignoreOffsetThisRun)
         return 0.0f;
+    // Two models, one adapter. Whichever is selected, all three consumers - the pump target, the
+    // displayed reading and the logged po - move together, and an unusable calibration falls back
+    // to the fixed offset rather than to the other model.
+    if (settings.isPressureOffsetMultipoint())
+        return valveCurveOffsetAt(currentPumpFlow, settings.getValveCurveParsed(), settings.getPressureOffset(),
+                                  settings.isPressureOffsetFlowDerived());
     return valveOffsetAt(currentPumpFlow, settings.getPressureOffset(), settings.isPressureOffsetFlowDerived(),
                          settings.getValveCalP1(), settings.getValveCalF1(), settings.getValveCalP2(), settings.getValveCalF2(),
                          settings.getValveCalPMax());
