@@ -192,12 +192,6 @@ void Settings::setValveCalPMax(const float pMax) { valveCalPMax.set(pMax); }
 
 void Settings::setValveCalFMax(const float fMax) { valveCalFMax.set(fMax); }
 
-void Settings::setValveCalT1(const float t1) { valveCalT1.set(t1); }
-
-void Settings::setValveCalT2(const float t2) { valveCalT2.set(t2); }
-
-void Settings::setValveCalTMax(const float tMax) { valveCalTMax.set(tMax); }
-
 void Settings::setPressureOffsetMultipoint(const bool multipoint) { pressureOffsetMultipoint.set(multipoint); }
 
 void Settings::setValveCurve(const String &curve) {
@@ -289,6 +283,15 @@ void Settings::setPumpCalF2(const float f2) { pumpCalF2.set(roundTo3dp(f2)); }
 void Settings::setPumpCalT1(const float t1) { pumpCalT1.set(roundTo3dp(t1)); }
 
 void Settings::setPumpCalT2(const float t2) { pumpCalT2.set(roundTo3dp(t2)); }
+
+// The valve-cal temperatures are stored at 3 dp for the same reason, and therefore live here
+// rather than beside the other setValveCal* setters above: roundTo3dp is declared just above, and
+// calling it from up there is a use-before-declaration that does not compile.
+void Settings::setValveCalT1(const float t1) { valveCalT1.set(roundTo3dp(t1)); }
+
+void Settings::setValveCalT2(const float t2) { valveCalT2.set(roundTo3dp(t2)); }
+
+void Settings::setValveCalTMax(const float tMax) { valveCalTMax.set(roundTo3dp(tMax)); }
 
 void Settings::setPumpCalMaxPressure(const float pressure) { pumpCalMaxPressure.set(roundTo3dp(pressure)); }
 
