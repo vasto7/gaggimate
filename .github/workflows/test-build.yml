@@ -72,12 +72,12 @@ jobs:
         run: cp docs/boot_app0.bin out/boot_app0.bin
 
       - name: Unit tests
-        # valve-offset maths, and the shot-log layout: the web parser reads several
-        # header fields by hard-coded offset, so a silent struct change would be a
-        # silent misparse. The layout test asserts those offsets.
-        run: |
-          pio test -e native -f test_valve_offset
-          pio test -e native -f test_shot_log_layout
+        # The whole native suite, not a hand-listed subset. Listing suites by name meant
+        # test_valve_curve and test_pump_cal_clear were never run here at all: a suite added
+        # later is silently skipped, and a skipped test looks exactly like a passing one. That
+        # is the same shape as the PATCH_FILE trap that cost two builds and a flash. Running
+        # every suite takes seconds and cannot go quietly out of date.
+        run: pio test -e native
 
       - name: Archive firmware
         uses: actions/upload-artifact@v4
