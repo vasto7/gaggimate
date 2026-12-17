@@ -73,6 +73,10 @@ import {
 // Device facts GET /api/settings reports for display only; never saved, exported or imported.
 const READ_ONLY_KEYS = [
   'deviceIp',
+  // The valve-calibration counter is maintained by the firmware (it bumps when the curve
+  // changes) and is ignored on POST. Carrying it in an export would just move one machine's
+  // counter onto another, where it would describe a curve that machine never measured.
+  'valveCurveId',
   'setupDone',
   'apMode',
   'setupStep',
