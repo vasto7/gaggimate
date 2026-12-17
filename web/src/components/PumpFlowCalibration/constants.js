@@ -36,7 +36,7 @@ export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // live-grams poll also auto-stop
 export const CUSTOM_MEASURE_GRAMS_LOW = 65; // point 1 (low pressure / high flow)
 export const CUSTOM_MEASURE_GRAMS_HIGH = 50; // point 2 (high pressure / low flow)
 export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety after Measure: stop and capture whatever's collected
-export const CUSTOM_SETTLE_CAP_MS = 180 * 1000; // safety before Measure: stop the pump if it runs unattended
+export const CUSTOM_SETTLE_CAP_MS = 45 * 1000; // safety before Measure: stop if it runs unattended. Kept at/under the firmware run cap's ~45 s pre-capture budget (the old 180 s was unreachable — the 125 s firmware cap always fired first — and only lengthened a lost-connection pour).
 export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
 export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence; also the settable-volume floor
 // Flow steadiness is the real gate: the first/second-half flow (least-squares slope of each half)

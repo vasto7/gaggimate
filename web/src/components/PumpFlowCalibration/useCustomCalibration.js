@@ -176,8 +176,15 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
 
   const stopPump = useCallback(() => {
     if (!apiService) return;
-    apiService.send({ tp: 'req:process:deactivate' });
-    apiService.send({ tp: 'req:process:clear' });
+    try {
+      apiService.send({ tp: 'req:process:deactivate' });
+      apiService.send({ tp: 'req:process:clear' });
+    } catch {
+      // Socket down (offline): send() throws. The firmware's run cap stops the pump on its own, so
+      // swallow it — otherwise the throw escapes stopAndCapture (blocking the capture and its offline
+      // recovery) and endSession/cancel (wedging them). The stop just can't reach the machine until
+      // the connection is back, which is unavoidable.
+    }
   }, [apiService]);
 
   // Put the machine back: restore the user's profile and remove the custom profile. No offset
@@ -254,7 +261,13 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     for (let attempt = 1; attempt <= SHOT_SAVED_POLL_RETRIES; attempt++) {
       if (savedShotIdRef.current !== null) return savedShotIdRef.current;
       const index = await fetchShotIndex();
-      const fresh = index.filter(e => !preIds.has(e.id)).sort((a, b) => b.timestamp - a.timestamp);
+      // Scope to THIS cal mode's own runs: with a second client on the machine, "newest shot not
+      // seen" could otherwise pick another client's shot. (The fast-path above comes from the
+      // broadcast shot-saved event, which isn't profile-scoped; captureFromLog verifies it after
+      // fetching and re-polls here if it wasn't a cal shot.)
+      const fresh = index
+        .filter(e => !preIds.has(e.id) && e.profileId === CUSTOM_CALIBRATION_PROFILE_ID)
+        .sort((a, b) => b.timestamp - a.timestamp);
       if (fresh.length) return fresh[0].id;
       if (attempt === SHOT_SAVED_POLL_RETRIES) break;
       await new Promise(resolve => {
@@ -278,6 +291,13 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         detachListeners();
         pushLog(t`Analyzing run #${shotId}...`);
         const shot = await fetchAndParseShot(shotId, msg => pushLog(msg, 'warn'));
+        // Guard the fast-path: savedShotIdRef is set from a non-profile-scoped event, so a shot from
+        // another client could slip in. If this isn't a custom-cal run, drop it and retry (the
+        // profile-filtered poll in waitForSavedShot will then find the right one).
+        if (shot.profileId && shot.profileId !== CUSTOM_CALIBRATION_PROFILE_ID) {
+          savedShotIdRef.current = null;
+          throw new Error(t`That run wasn't the calibration shot — tap Finish Calculation to retry.`);
+        }
         const geoModel = makeGeoModel(currentCoeffs);
         const i = pointsRef.current.length;
         const r = analyzeCustomWindow(shot.samples, {
@@ -647,15 +667,42 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     await proceedRef.current?.(rp.i + 1);
   }, [pushLog, fail]);
 
-  const reviewRedo = useCallback(() => {
+  const reviewRedo = useCallback(async () => {
     reviewPointRef.current = null;
     setReviewPoint(null);
     setGrams(0);
     setMeasuring(false);
-    // Machine is awake and at temperature; return to READY so the user can re-fit and Start pump.
     pushLog(t`Redoing point ${pointIndexRef.current + 1}.`);
-    setStep(STEP.READY);
-  }, [pushLog]);
+    // Don't assume the machine is still awake: a connection gap since the point ran can drop it to
+    // standby, which unpairs the scale and leaves Start pump unusable. If the scale is still there,
+    // prepPoint re-asserts the profile and returns to READY; if not, re-wake and wait for the scale
+    // first — the same sequence Begin runs.
+    const i = pointIndexRef.current;
+    if (machine.value?.status?.bluetoothConnected) {
+      await prepPoint(i);
+      return;
+    }
+    try {
+      await apiService.request({
+        tp: 'req:profiles:save',
+        profile: customCalProfile(tempsRef.current[i], maxPressureRef.current),
+      });
+      await apiService.request({ tp: 'req:profiles:select', id: CUSTOM_CALIBRATION_PROFILE_ID });
+      apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+    } catch (e) {
+      await fail(e.message);
+      return;
+    }
+    pushLog(t`Waiting for your Bluetooth scale to reconnect...`);
+    setStep(STEP.WAIT_SCALE);
+    scaleWatchRef.current = setInterval(() => {
+      if (machine.value?.status?.bluetoothConnected) {
+        clearInterval(scaleWatchRef.current);
+        scaleWatchRef.current = null;
+        prepPoint(i);
+      }
+    }, CUSTOM_TEMP_WATCH_MS);
+  }, [pushLog, prepPoint, apiService, fail]);
 
   const cancel = useCallback(async () => {
     await endSession();

@@ -6174,6 +6174,10 @@ msgstr "¡Gracias por instalar GaggiMate!"
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "¡Gracias por instalar GaggiMate! Tu máquina está lista para su primera extracción."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "That run wasn't the calibration shot — tap Finish Calculation to retry."
+msgstr ""
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "That works out to {slopeText} bar per g/s. A mushroom valve's drop usually rises between {lo} and {hi} bar per g/s, so one of the two flow readings is probably off."
 msgstr "Eso da {slopeText} bar por g/s. La caída de una válvula de hongo suele aumentar entre {lo} y {hi} bar por g/s, así que probablemente una de las dos lecturas de flujo sea errónea."
@@ -6985,6 +6989,10 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Waiting for your Bluetooth scale to connect..."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Waiting for your Bluetooth scale to reconnect..."
 msgstr ""
 
 #: src/utils/machineProfiles.js

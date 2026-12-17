@@ -168,6 +168,8 @@ async function boot() {
   if (isApp) await initApp();
   apiService = new ApiService();
   apiService.connect();
+  // Web build has no Capacitor lifecycle: reconnect immediately on network-return / tab-refocus.
+  if (!isApp) apiService.watchNetwork();
   // Must be called before render
   initializeTheme();
   await activateLocale();

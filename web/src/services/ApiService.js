@@ -41,6 +41,24 @@ export default class ApiService {
     this.connect();
   }
 
+  // Browser-only: reconnect the instant the network returns or the tab is refocused, instead of
+  // waiting out the backoff (which climbs to maxReconnectDelay after a drop). The native app gets
+  // this from Capacitor's appStateChange; without it, a phone leaving airplane mode sits "Offline"
+  // until the next backoff tick — up to 30 s — with connection-gated controls stuck disabled.
+  watchNetwork() {
+    if (typeof window === 'undefined') return;
+    const kick = () => {
+      if (this.closed) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+      this.reopen();
+    };
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') kick();
+    });
+  }
+
   async connect() {
     clearTimeout(this.reconnectTimeout);
     this.reconnectTimeout = null;
