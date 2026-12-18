@@ -23,6 +23,10 @@ export const SWEEP_ERROR = Object.freeze({
   WINDOW_TOO_SHORT: 'window-too-short',
   SCALE_DROPPED: 'scale-dropped',
   FLOW_NOT_POSITIVE: 'flow-not-positive',
+  // Distinct from SCALE_DROPPED, which is found after the fact when fitting the window. This one
+  // is caught live, while the pump is still running, so the pour can be cut instead of continuing
+  // to the cap with nothing to measure.
+  SCALE_LOST_DURING_RUN: 'scale-lost-during-run',
 });
 
 function sweepError(code) {

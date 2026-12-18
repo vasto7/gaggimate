@@ -30,6 +30,7 @@ import {
   SWEEP_MEASURE_CAP_MS,
   SWEEP_BETWEEN_STEPS_MS,
   SWEEP_SAMPLE_INTERVAL_MS,
+  SWEEP_SCALE_DROP_GRACE_MS,
   SWEEP_SPLIT_HALF_TOL,
   SWEEP_PIN_PRESSURE_TOL,
   SWEEP_PIN_DUTY,
@@ -57,6 +58,8 @@ function sweepErrorText(code) {
       return t`The scale disconnected during the measurement — reconnect it and redo this step.`;
     case SWEEP_ERROR.FLOW_NOT_POSITIVE:
       return t`Measured flow was not positive — redo this step.`;
+    case SWEEP_ERROR.SCALE_LOST_DURING_RUN:
+      return t`The scale disconnected while the pump was running, so this step can't be used. Reconnect the scale and run the sweep again.`;
     case 'shot-not-found':
       return t`The step did not appear in shot history — was it cancelled?`;
     case 'wrong-shot':
@@ -186,6 +189,8 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
       pinDuty: SWEEP_PIN_DUTY,
       shotPollRetries: SHOT_SAVED_POLL_RETRIES,
       shotPollDelayMs: SHOT_SAVED_POLL_DELAY_MS,
+      scaleDropGraceMs: SWEEP_SCALE_DROP_GRACE_MS,
+      pollIntervalMs: SWEEP_SAMPLE_INTERVAL_MS,
     }),
     [startBar, temp],
   );
@@ -250,6 +255,7 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
       activate: () => apiService.send({ tp: 'req:process:activate', ignoreWarnings: true }),
       stopPump,
       weight: liveWeight,
+      scaleConnected: () => machine.value?.status?.bluetoothConnected,
       shotIndex: fetchShotIndex,
       fetchShot: id => fetchAndParseShot(id, msg => pushLog(msg, 'warn')),
       analyze,
@@ -334,9 +340,11 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
         await endSession();
         return;
       }
-      // The pump run is saved on the machine even when reading it back failed, so offer to re-fit
-      // rather than discarding the step.
-      if (pendingRef.current) setCanFinishCalc(true);
+      // Offer the re-fit only when reading the run back is what failed: the shot is on the
+      // machine, so retrying can work. For a failure of the measurement itself — a scale that
+      // dropped mid-window — re-fitting the same shot hits the same gap, so the step ends with a
+      // plain Back rather than a button that can only fail again.
+      if (pendingRef.current && e.retryable) setCanFinishCalc(true);
       await fail(sweepErrorText(e.code) ?? e.message);
     }
   }, [apiService, temp, startBar, pushLog, poll, deps, sweepConfig, endSession, fail]);

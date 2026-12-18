@@ -37,6 +37,13 @@ export const SWEEP_MEASURE_CAP_MS = 90 * 1000;
 // recover, so every step is measured in the same state.
 export const SWEEP_BETWEEN_STEPS_MS = 3000;
 
+// If the scale stays disconnected this long while the pump runs, stop the step and fail. Mirrors
+// CUSTOM_SCALE_DROP_GRACE_MS in the pump cal, and matters more here: the sweep decides a step is
+// "below cracking" by watching for weight that never arrives, so a dropped scale would otherwise be
+// recorded as a dry step rather than a failure — a wrong curve instead of a failed run. The short
+// grace rides out a single-frame BLE blip.
+export const SWEEP_SCALE_DROP_GRACE_MS = 1500;
+
 export const SWEEP_SAMPLE_INTERVAL_MS = 250;
 export const SWEEP_SPLIT_HALF_TOL = 0.06;
 // The machine failing to reach its target by more than this is the pin — the primary, model-free
