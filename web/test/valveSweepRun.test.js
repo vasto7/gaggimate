@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runValveSweep, measureStep, SweepAborted, SWEEP_END, SWEEP_EVENT } from '../src/utils/valveSweepRun.js';
-import { analyzeValveWindow } from '../src/utils/valveSweep.js';
+import { SWEEP_ERROR, analyzeValveWindow } from '../src/utils/valveSweep.js';
 
 const PROFILE_ID = 'valve-sweep-calibration';
 
@@ -28,6 +28,8 @@ const CONFIG = {
   pinDuty: 0.98,
   shotPollRetries: 5,
   shotPollDelayMs: 10,
+  scaleDropGraceMs: 1500,
+  pollIntervalMs: 250,
 };
 
 // This machine's valve: cracking ~4 bar, full open at 6.835 bar / 4.609 g/s.
@@ -56,8 +58,14 @@ function valveFlowAt(heldPressure) {
   return CAP_F;
 }
 
-function makeMachine({ abortAfterSteps = null, failReadback = false, emptyIndex = false } = {}) {
+function makeMachine({
+  abortAfterSteps = null,
+  failReadback = false,
+  emptyIndex = false,
+  scaleControl = null,
+} = {}) {
   const m = {
+    scaleUp: true,
     clock: 0,
     grams: 0,
     pumping: false,
@@ -75,8 +83,11 @@ function makeMachine({ abortAfterSteps = null, failReadback = false, emptyIndex 
     const steps = Math.max(1, Math.round(ms / 250));
     for (let i = 0; i < steps; i++) {
       m.clock += ms / steps;
-      if (m.pumping) m.grams += (m.flow * (ms / steps)) / 1000;
+      // A disconnected scale reports nothing, so the weight freezes — which is exactly why a
+      // dropped scale and a shut valve look identical from the weight alone.
+      if (m.pumping && m.scaleUp) m.grams += (m.flow * (ms / steps)) / 1000;
     }
+    scaleControl?.(m);
   };
 
   const deps = {
@@ -109,6 +120,7 @@ function makeMachine({ abortAfterSteps = null, failReadback = false, emptyIndex 
       m.pumping = false;
     },
     weight: () => m.grams,
+    scaleConnected: () => m.scaleUp,
     shotIndex: async () => (emptyIndex ? [] : m.shots.slice()),
     fetchShot: async id => {
       if (failReadback) throw new TypeError('Failed to fetch');
@@ -287,4 +299,89 @@ test('the sweep stops at the ceiling if the pump never pins', async () => {
   const { endedBecause, steps } = await runValveSweep(deps, { ...CONFIG, startBar: 4.0, maxBar: 5.0 });
   assert.equal(endedBecause, SWEEP_END.CEILING);
   assert.deepEqual(steps.map(s => s.target), [4.0, 4.5, 5.0]);
+});
+
+
+// --- the scale dropping while the pump runs ----------------------------------------------------
+
+test('a scale that drops during the probe fails the step — it is NOT recorded as dry', async () => {
+  // This is the failure unique to a sweep. A dropped scale shows no weight gain, and so does a
+  // valve below its cracking pressure. Read the first as the second and the sweep does not fail,
+  // it quietly produces a curve claiming the valve opens later than it does.
+  const { m, deps } = makeMachine({
+    scaleControl: s => {
+      if (s.target >= 4.0) s.scaleUp = false;
+    },
+  });
+  await assert.rejects(
+    () => runValveSweep(deps, CONFIG),
+    e => e.code === SWEEP_ERROR.SCALE_LOST_DURING_RUN,
+  );
+  // 3.0 and 3.5 were genuinely dry, with the scale up. 4.0 must not have joined them.
+  const dryEvents = m.calls.filter(c => c === `emit:${SWEEP_EVENT.STEP_DRY}`).length;
+  assert.equal(dryEvents, 2, 'the step with the dropped scale must not be reported dry');
+  assert.equal(m.pumping, false, 'the pour must be cut, not run to the cap');
+});
+
+test('a scale that drops mid-window fails terminally and stops the pump', async () => {
+  const { m, deps } = makeMachine({
+    scaleControl: s => {
+      if (s.pumping && s.grams - (s.runStartGrams ?? 0) > 20) s.scaleUp = false;
+    },
+  });
+  await assert.rejects(
+    () => runValveSweep(deps, CONFIG),
+    e => e.code === SWEEP_ERROR.SCALE_LOST_DURING_RUN && e.retryable === false,
+  );
+  assert.equal(m.pumping, false);
+});
+
+test('a one-tick BLE blip does not abort a good run', async () => {
+  let ticks = 0;
+  const { deps } = makeMachine({
+    scaleControl: s => {
+      ticks += 1;
+      // Off for a single poll, then back — shorter than the grace window.
+      s.scaleUp = ticks !== 12;
+    },
+  });
+  const { steps, endedBecause } = await runValveSweep(deps, CONFIG);
+  assert.equal(endedBecause, SWEEP_END.PINNED, 'a blip must not end the sweep');
+  assert.ok(steps.filter(x => x.stored).length >= 6);
+});
+
+// --- which failures are worth retrying ---------------------------------------------------------
+
+test('a read-back failure is retryable; a measurement failure is not', async () => {
+  // The run is on the machine's flash, so failing to read it back can be retried without
+  // re-pumping. A bad window cannot: re-fitting the same shot hits the same problem.
+  await assert.rejects(
+    () =>
+      measureStep({
+        preIds: new Set(),
+        shotIndex: async () => [],
+        fetchShot: async () => ({}),
+        analyze: () => ({}),
+        profileId: PROFILE_ID,
+        sleep: async () => {},
+        config: { shotPollRetries: 2, shotPollDelayMs: 0 },
+      }),
+    e => e.code === 'shot-not-found' && e.retryable === true,
+  );
+
+  await assert.rejects(
+    () =>
+      measureStep({
+        preIds: new Set(),
+        shotIndex: async () => [{ id: 1, profileId: PROFILE_ID, timestamp: 1 }],
+        fetchShot: async () => ({ profileId: PROFILE_ID, samples: [] }),
+        analyze: () => {
+          throw Object.assign(new Error('bad window'), { code: SWEEP_ERROR.SCALE_DROPPED });
+        },
+        profileId: PROFILE_ID,
+        sleep: async () => {},
+        config: { shotPollRetries: 2, shotPollDelayMs: 0 },
+      }),
+    e => e.code === SWEEP_ERROR.SCALE_DROPPED && e.retryable === false,
+  );
 });
