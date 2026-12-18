@@ -38,6 +38,11 @@ export const CUSTOM_MEASURE_GRAMS_HIGH = 50; // point 2 (high pressure / low flo
 export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety after Measure: stop and capture whatever's collected
 export const CUSTOM_SETTLE_CAP_MS = 45 * 1000; // safety before Measure: stop if it runs unattended. Kept at/under the firmware run cap's ~45 s pre-capture budget (the old 180 s was unreachable — the 125 s firmware cap always fired first — and only lengthened a lost-connection pour).
 export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
+// If the scale stays disconnected this long while the pump is running, stop the run and fail: the
+// measurement window needs an unbroken scale, so a dropped scale makes the run unusable. Cutting the
+// pour here (instead of waiting for the settle/measure cap) saves the water that would otherwise pour
+// with no usable reading. The short grace rides out a single-frame BLE blip before aborting.
+export const CUSTOM_SCALE_DROP_GRACE_MS = 1500;
 export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence; also the settable-volume floor
 // Flow steadiness is the real gate: the first/second-half flow (least-squares slope of each half)
 // must agree within this fraction. 6% clears the scale-quantization floor (a clean capture reads

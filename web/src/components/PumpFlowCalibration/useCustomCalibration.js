@@ -18,6 +18,7 @@ import {
   CUSTOM_MIN_GRAMS,
   CUSTOM_PRESSURE_TREND_TOL,
   CUSTOM_SAMPLE_INTERVAL_MS,
+  CUSTOM_SCALE_DROP_GRACE_MS,
   CUSTOM_SETTLE_CAP_MS,
   CUSTOM_SPLIT_HALF_TOL,
   CUSTOM_TEMP_STABLE_MS,
@@ -28,6 +29,9 @@ import {
   SHOT_SAVED_POLL_DELAY_MS,
   SHOT_SAVED_POLL_RETRIES,
 } from './constants.js';
+
+// Consecutive live-poll ticks the scale must read disconnected before a running point is aborted.
+const SCALE_DROP_POLLS = Math.max(1, Math.round(CUSTOM_SCALE_DROP_GRACE_MS / CUSTOM_SAMPLE_INTERVAL_MS));
 
 // Interactive "Custom pressures" calibration (Mode 2). The profile runs under pressure control at a
 // (settable) ceiling: the restriction the user fits keeps the pump saturated at 100% duty below it,
@@ -135,6 +139,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const tempWatchRef = useRef(null);
   const tempStableSinceRef = useRef(null);
   const scaleWatchRef = useRef(null); // poll for the scale to pair after waking the machine
+  const scaleDropCountRef = useRef(0); // consecutive live polls with the scale disconnected while pumping
+  const scaleAbortRef = useRef(null); // -> abortForScaleLoss, called from the live monitors via ref
 
   // Run/capture bookkeeping.
   const preIdsRef = useRef(new Set());
@@ -223,6 +229,40 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     [pushLog, endSession],
   );
 
+  // The scale dropped while the pump was running. The fit needs an unbroken scale across the window,
+  // so the run can't be used — stop the pour now instead of letting it run to the settle/measure cap,
+  // and fail. Not retryable (re-fitting the saved shot would hit the same gap), so no Finish Calculation.
+  const abortForScaleLoss = useCallback(async () => {
+    if (capturingRef.current || !pumpingRef.current) return;
+    capturingRef.current = true;
+    pumpingRef.current = false;
+    measuringRef.current = false;
+    setMeasuring(false);
+    scaleDropCountRef.current = 0;
+    setCanFinishCalc(false);
+    await fail(
+      t`The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point.`,
+    );
+  }, [fail]);
+  scaleAbortRef.current = abortForScaleLoss;
+
+  // Called at the top of each live monitor tick while the pump runs. Counts consecutive disconnected
+  // polls and, once a real drop (not a one-frame blip) is confirmed, aborts the run. Returns true when
+  // it tripped so the monitor can stop its own work for this tick.
+  const scaleDropTripped = useCallback(() => {
+    const connected = machine.value?.status?.bluetoothConnected;
+    if (connected === false) {
+      scaleDropCountRef.current += 1;
+      if (scaleDropCountRef.current >= SCALE_DROP_POLLS) {
+        scaleAbortRef.current?.();
+        return true;
+      }
+    } else if (connected) {
+      scaleDropCountRef.current = 0;
+    }
+    return false;
+  }, []);
+
   // Load the stored calibration points + ceiling so the UI can offer "keep" and the run can use the
   // user's chosen ceiling. Best-effort; failure leaves keep disabled and the fallback ceiling.
   const loadStored = useCallback(async () => {
@@ -283,14 +323,21 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   }, []);
 
   // Fetch the just-finished run's log, fit the window, and hold the point for Review (not pushed yet).
+  // Two phases with different recoverability:
+  //   1. Read-back (find + fetch the saved shot). The run is on the machine's flash, so a failure here
+  //      — lost connection, or the shot not indexed yet — is retryable without re-pumping: offer Finish.
+  //   2. Analysis (fit the window). A failure here is a problem with the measurement itself (the scale
+  //      dropped mid-window, or the window won't fit), so re-fitting the same shot can't help — fail
+  //      terminally with no Finish Calculation.
   const captureFromLog = useCallback(
     async preIds => {
       setStep(STEP.ANALYZING);
+      let shot;
       try {
         const shotId = await waitForSavedShot(preIds);
         detachListeners();
         pushLog(t`Analyzing run #${shotId}...`);
-        const shot = await fetchAndParseShot(shotId, msg => pushLog(msg, 'warn'));
+        shot = await fetchAndParseShot(shotId, msg => pushLog(msg, 'warn'));
         // Guard the fast-path: savedShotIdRef is set from a non-profile-scoped event, so a shot from
         // another client could slip in. If this isn't a custom-cal run, drop it and retry (the
         // profile-filtered poll in waitForSavedShot will then find the right one).
@@ -298,6 +345,25 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
           savedShotIdRef.current = null;
           throw new Error(t`That run wasn't the calibration shot — tap Finish Calculation to retry.`);
         }
+      } catch (e) {
+        // Reading the run back failed, but the shot is saved on the machine — offer to retry the
+        // read-back (see finishCalculation) rather than discarding a completed run.
+        setCanFinishCalc(true);
+        if (e instanceof TypeError) {
+          // fetch() rejects with a TypeError ("Failed to fetch") on a lost connection — common on a
+          // phone (Wi-Fi sleep/roam) and right after a long run. Not a real failure of the run.
+          pushLog(
+            t`Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result.`,
+            'warn',
+          );
+        } else {
+          pushLog(t`Error: ${e.message}`, 'warn');
+        }
+        setStep(STEP.ERROR);
+        await endSession();
+        return;
+      }
+      try {
         const geoModel = makeGeoModel(currentCoeffs);
         const i = pointsRef.current.length;
         const r = analyzeCustomWindow(shot.samples, {
@@ -361,21 +427,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         setReviewPoint(rp);
         setStep(STEP.REVIEW);
       } catch (e) {
-        // The pump run finished and the shot is on the machine's flash — only reading it back failed.
-        // Offer to re-fit the saved shot instead of discarding the run (see finishCalculation).
-        setCanFinishCalc(true);
-        if (e instanceof TypeError) {
-          // fetch() rejects with a TypeError ("Failed to fetch") on a lost connection — common on a
-          // phone (Wi-Fi sleep/roam) and right after a long run. Not a real failure of the run.
-          pushLog(
-            t`Your measurement was saved on the machine — only reading it back failed. Reconnect and calculate the result.`,
-            'warn',
-          );
-          setStep(STEP.ERROR);
-          await endSession();
-        } else {
-          await fail(e.message);
-        }
+        // The run read back fine; the measurement itself won't fit (e.g. the scale dropped mid-window).
+        // Re-fitting the same shot would fail the same way, so this is terminal — no Finish Calculation.
+        setCanFinishCalc(false);
+        await fail(e.message);
       }
     },
     [waitForSavedShot, detachListeners, pushLog, currentCoeffs, fail, endSession],
@@ -512,6 +567,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       setReviewPoint(null);
       reviewPointRef.current = null;
       setCanFinishCalc(false);
+      capturingRef.current = false;
+      scaleDropCountRef.current = 0;
       sessionRef.current = true;
 
       const needMeasure = modes[0] === 'measure' || modes[1] === 'measure';
@@ -593,12 +650,14 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     // generous safety stops the pump if it's left running unattended before Measure.
     startWeightRef.current = machine.value?.status?.currentWeight || 0;
     setGrams(0);
+    scaleDropCountRef.current = 0;
     monitorRef.current = setInterval(() => {
+      if (scaleDropTripped()) return;
       const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
       setGrams(got > 0 ? got : 0);
     }, CUSTOM_SAMPLE_INTERVAL_MS);
     settleTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_SETTLE_CAP_MS);
-  }, [apiService, step, pointIndex, pushLog, listen]);
+  }, [apiService, step, pointIndex, pushLog, listen, scaleDropTripped]);
 
   // User has dialed the pressure and it's steady: start the measurement window. Reset the grams
   // baseline here so progress counts from the Measure press, collect the per-point target, then stop.
@@ -619,13 +678,15 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     pushLog(t`Measuring the ${label}: collecting ${target} g...`);
     startWeightRef.current = machine.value?.status?.currentWeight || 0;
     setGrams(0);
+    scaleDropCountRef.current = 0;
     monitorRef.current = setInterval(() => {
+      if (scaleDropTripped()) return;
       const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
       setGrams(got > 0 ? got : 0);
       if (got >= target) stopRef.current?.();
     }, CUSTOM_SAMPLE_INTERVAL_MS);
     capTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_MEASURE_CAP_MS);
-  }, [pushLog]);
+  }, [pushLog, scaleDropTripped]);
 
   // Review actions (after a measured point is captured and held in reviewPoint).
   const acceptMeasured = useCallback(async () => {
@@ -713,6 +774,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     setPoints([]);
     setGrams(0);
     setMeasuring(false);
+    capturingRef.current = false;
+    scaleDropCountRef.current = 0;
     reviewPointRef.current = null;
     setReviewPoint(null);
     setResults(null);

@@ -1955,6 +1955,11 @@ msgstr "Colore errore"
 msgid "Error loading devices. Please try again."
 msgstr "Errore durante il caricamento dei dispositivi. Riprova."
 
+#. placeholder {0}: e.message
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Error: {0}"
+msgstr ""
+
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Error: {message}"
@@ -6311,22 +6316,6 @@ msgid "The profile's dose is saved to the shot history."
 msgstr "La dose del profilo viene salvata nella cronologia shot."
 
 #. placeholder {0}: live.pumpModelCoeffs
-#: src/pages/Settings/index.jsx
-#~ msgid "The pump coefficients were changed on another device since this page loaded (now {0}). Overwrite them with your edits? Cancel to load the new values instead."
-#~ msgstr ""
-
-#. placeholder {0}: live.pumpModelCoeffs
-#. placeholder {1}: formData.pumpModelCoeffs
-#: src/pages/Settings/index.jsx
-#~ msgid "The pump model on the machine is different from this page.\n"
-#~ "\n"
-#~ "Machine now: {0}\n"
-#~ "This page: {1}\n"
-#~ "\n"
-#~ "OK keeps the machine's current model (recommended). Cancel overwrites it with this page's values."
-#~ msgstr ""
-
-#. placeholder {0}: live.pumpModelCoeffs
 #. placeholder {1}: formData.pumpModelCoeffs
 #: src/pages/Settings/index.jsx
 msgid "The pump model on the machine was changed by another device since this page loaded.\n"
@@ -6351,6 +6340,10 @@ msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
 msgid "The scale disconnected during the measurement — reconnect it and redo this point."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
