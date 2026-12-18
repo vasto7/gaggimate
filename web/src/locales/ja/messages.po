@@ -68,6 +68,21 @@ msgstr "{0, plural, other {# ショット}}"
 msgid "{0} (skipped)"
 msgstr "{0}(スキップ)"
 
+#. placeholder {0}: curve.length
+#. placeholder {1}: cap.drop.toFixed(2)
+#. placeholder {2}: cap.flow.toFixed(2)
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "{0} points, capped at {1} bar from {2} g/s."
+msgstr ""
+
+#. placeholder {0}: points.length
+#. placeholder {1}: points[0].flow.toFixed(2)
+#. placeholder {2}: cap.drop.toFixed(2)
+#. placeholder {3}: cap.flow.toFixed(2)
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "{0} points, flat below {1} g/s and capped at {2} bar from {3} g/s."
+msgstr ""
+
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "{candidateCount, plural, one {# candidate} other {# candidates}}"
 msgstr "{candidateCount, plural, other {# 件の候補}}"
@@ -177,6 +192,10 @@ msgid "1 year ago"
 msgstr "1 年前"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "100% Pump"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "100% pump flow must be higher than point 2."
 msgstr "ポンプ100%時の流量は、ポイント2より大きくなければなりません。"
 
@@ -191,6 +210,10 @@ msgstr "マシンで抽出が開始されました。"
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "A cleaning warning is shown once either interval is reached; set an interval to 0 to turn it off. Running the cleaning profile to the end marks it complete."
 msgstr "いずれかの間隔に達するとクリーニングの警告が表示されます。間隔を 0 にするとオフになります。クリーニングプロファイルを最後まで実行すると完了として記録されます。"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "A curve needs at least two points plus the 100% pump point."
+msgstr ""
 
 #: src/pages/SetupWizard/index.jsx
 msgid "A few brew profiles come pre-installed for use after configuring your machine:"
@@ -211,6 +234,11 @@ msgstr "スプリング式マッシュルームバルブの圧力損失は通過
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "アクセスポイントのパスワード"
+
+#. placeholder {0}: error.chord.toFixed(2)
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Across the whole curve the pressure rises {0} bar per g/s, which is not a valve. Check the points."
+msgstr ""
 
 #: src/pages/ProfileList/index.jsx
 msgid "Actions for {label} profile"
@@ -273,6 +301,10 @@ msgstr "マシンの追加・管理"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Add phase"
 msgstr "フェーズを追加"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Add point"
+msgstr ""
 
 #: src/pages/ProfileList/index.jsx
 msgid "Add profile"
@@ -752,6 +784,10 @@ msgstr "抽出の進行 - {windowSeconds}s 表示"
 msgid "Brew Status Display"
 msgstr "抽出ステータス表示"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Brew temperature (°C)"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "Brewed by Time"
@@ -861,6 +897,10 @@ msgstr "名前の変更をキャンセル"
 msgid "Cancel replay export"
 msgstr "リプレイのエクスポートをキャンセル"
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Cancelled."
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Cannot delete the last schedule"
 msgstr "最後のスケジュールは削除できません"
@@ -872,6 +912,10 @@ msgstr "このブラウザーはキャンバスのキャプチャに対応して
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "Canvas export is not supported in this environment."
 msgstr "この環境ではキャンバスのエクスポートはサポートされていません。"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "cap"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Captured {label}: {bar} bar, {flow} g/s (duty {duty})."
@@ -902,6 +946,15 @@ msgstr "チャート優先"
 #: src/pages/SetupWizard/index.jsx
 msgid "Check the connection to your machine and try again."
 msgstr "マシンとの接続を確認して、もう一度お試しください。"
+
+#. placeholder {0}: flagged.map(f => `point ${f.index + 1}`).join(', ')
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Check the measurement at {0} — that segment is well out of line with the rest of the curve."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Checking whether the valve passes anything..."
+msgstr ""
 
 #: src/app/ConnectionGate.jsx
 msgid "Choose another machine"
@@ -945,6 +998,7 @@ msgid "Click to open the library. Use Import below or drop files here to import.
 msgstr "クリックしてライブラリを開きます。下のインポートを使うか、ここにファイルをドロップしてインポートします。"
 
 #: src/app/MachineSetup.jsx
+#: src/components/ValveSweepCalibration/index.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
@@ -1244,7 +1298,13 @@ msgid "Could not restore previous profile: {message}"
 msgstr "以前のプロファイルを復元できませんでした: {message}"
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 msgid "Could not restore your profile: {message}"
+msgstr ""
+
+#. placeholder {0}: e.message
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Could not save: {0}"
 msgstr ""
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
@@ -1321,6 +1381,10 @@ msgstr "現在:"
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Currently Volumetric"
 msgstr "現在は容量制御"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Curve saved and the offset switched to the multipoint model."
+msgstr ""
 
 #: src/components/MachineProfileControl.jsx
 #: src/components/MachineProfileFields.jsx
@@ -1716,6 +1780,10 @@ msgstr "検索結果ではドラッグできません"
 msgid "Drag to reorder"
 msgstr "ドラッグして並べ替え"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Drop"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/library/AnalyzerPanelSlot.jsx
 msgid "Drop shot or profile JSON here"
 msgstr "ショットまたはプロファイルの JSON をここにドロップ"
@@ -1773,6 +1841,10 @@ msgstr "時間: {duration}s"
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "During the shot, adjust the valve so pressure reaches 1 bar, then 9 bar. Keep it stable during the <0>Measure</0> phases (10 s each)."
 msgstr "ショット中にバルブを調整し、圧力を 1 bar、次に 9 bar に合わせてください。<0>Measure</0>フェーズ（各 10 秒）の間は安定させてください。"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Duty"
+msgstr ""
 
 #: src/app/appSettings.js
 msgid "E.g. water tank low, scale battery low."
@@ -1958,6 +2030,7 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 msgid "Error: {message}"
 msgstr "エラー: {message}"
 
@@ -2152,6 +2225,10 @@ msgstr "フィールド"
 msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Fill from sweep"
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
@@ -2174,6 +2251,7 @@ msgid "Finish and restart"
 msgstr "完了して再起動"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
+#: src/components/ValveSweepCalibration/index.jsx
 msgid "Finish Calculation"
 msgstr ""
 
@@ -2207,8 +2285,10 @@ msgid "Flexible Space"
 msgstr "フレキシブルスペース"
 
 #: src/components/ExtendedProfileChart.jsx
+#: src/components/ValveSweepCalibration/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/utils/metricDefinitions.js
 msgid "Flow"
 msgstr "流量"
@@ -2239,13 +2319,26 @@ msgstr "ポンプ100%時の流量"
 msgid "Flow below"
 msgstr "流量が次より下"
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Flow drifted {pct}% across that window — consider redoing this step."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Flow drifted {pct}% across the window — temperature or restriction was not steady. Consider a redo."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Flow drifted across the window"
 msgstr ""
 
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Flow Limit"
 msgstr "流量制限"
+
+#. placeholder {0}: error.index + 1
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Flow must rise from point to point. Point {0} is not above the one before it."
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
@@ -2521,6 +2614,10 @@ msgstr "加熱テスト"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Heating to {targetTemp} °C… Start pump unlocks once it's there."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Heating to the measurement temperature..."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
@@ -2858,6 +2955,10 @@ msgstr "すべてが正しく配線されているか確認しましょう。開
 msgid "Lets an E64 WS start shots with its knob and dial in its grind from the shot time and weight. A grind selects the profile mapped to its recipe, and the grinder's target weight overrides that profile's weight target. Save and restart to apply."
 msgstr "E64 WS のノブでショットを開始し、ショットの時間と重量から挽き目を調整できるようにします。挽くとそのレシピに割り当てられたプロファイルが選択され、グラインダーの目標重量がそのプロファイルの重量目標より優先されます。保存して再起動すると適用されます。"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Letting the pressure settle..."
+msgstr ""
+
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx
 #: src/utils/themeManager.js
@@ -3194,6 +3295,10 @@ msgstr ""
 msgid "Measured flow was not positive — redo this point."
 msgstr ""
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Measured flow was not positive — redo this step."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Measurement Temp"
 msgstr ""
@@ -3206,8 +3311,13 @@ msgstr ""
 msgid "Measurement volume (low point)"
 msgstr ""
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "Measurement window too short — let more water through before stopping."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Measures the mushroom valve's drop against flow automatically, and writes the result as the multipoint curve the pressure offset uses. The target pressure is stepped up in 0.5 bar increments; steps below the valve's cracking pressure pass no water and are skipped, and the sweep stops at the step where the pump pins at 100% — that step is the cap."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
@@ -3216,6 +3326,12 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Measuring the {label}: collecting {target} g..."
+msgstr ""
+
+#. placeholder {0}: active.grams.toFixed(1)
+#. placeholder {1}: active.seconds.toFixed(0)
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Measuring: {0} g in {1} s"
 msgstr ""
 
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
@@ -3345,6 +3461,14 @@ msgid "Multiple Cards"
 msgstr "複数カード"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Multipoint calibration"
+msgstr ""
+
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Mushroom Valve Calibration"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Must be larger than the distance to the fill line."
 msgstr "満水ラインまでの距離より大きい値にしてください。"
 
@@ -3454,6 +3578,10 @@ msgstr "日付なし"
 #: src/pages/Home/cards/FavoriteProfilesCard.jsx
 msgid "No favorites — mark profiles as ★ in the profile list"
 msgstr "お気に入りがありません。プロファイル一覧でプロファイルに ★ を付けてください"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "no flow"
+msgstr ""
 
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "No image"
@@ -3602,6 +3730,10 @@ msgstr "未検出"
 msgid "Not enough samples for tp={targetPressure} bar (Measure phase). Was the valve closed enough to reach {targetPressure} bar?"
 msgstr "tp={targetPressure} bar（測定フェーズ）のサンプルが不足しています。{targetPressure} bar に達するまでバルブを十分に閉じましたか？"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Not enough usable points yet to make a curve. Drop any bad step and run the sweep again."
+msgstr ""
+
 #: src/app/MachineSetup.jsx
 msgid "Not found"
 msgstr "見つかりません"
@@ -3657,6 +3789,14 @@ msgstr "オフ"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Offset {at1} bar at 1 g/s, {at2} bar at 2 g/s<0> ({slopeText} bar per g/s)</0>, capped at {capBar} bar above {capFlow} g/s"
 msgstr "オフセットは 1 g/s で {at1} bar、2 g/s で {at2} bar<0>（{slopeText} bar / g/s）</0>、{capFlow} g/s を超えると {capBar} bar で頭打ち"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Offset applied:"
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Offset this would apply:"
+msgstr ""
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
@@ -3988,6 +4128,16 @@ msgstr ""
 msgid "Point {0} has no stored value to keep — set it to Measure."
 msgstr ""
 
+#. placeholder {0}: error.index + 1
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Point {0} is missing a pressure or a flow."
+msgstr ""
+
+#. placeholder {0}: error.index + 1
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Point {0} is outside any plausible valve reading."
+msgstr ""
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Point {n} flow"
 msgstr "ポイント {n} の流量"
@@ -3995,6 +4145,10 @@ msgstr "ポイント {n} の流量"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Point {n} pressure"
 msgstr "ポイント {n} の圧力"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Point {n} temperature"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Point 1 — low"
@@ -4103,8 +4257,10 @@ msgid "Press <0><1/></0> to build a statistic."
 msgstr "<0><1/></0> を押して統計を作成します。"
 
 #: src/components/ExtendedProfileChart.jsx
+#: src/components/ValveSweepCalibration/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 #: src/pages/Statistics/components/MetricsTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx
@@ -4161,6 +4317,11 @@ msgstr "圧力 (bar)"
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "Pressure Limit"
 msgstr "圧力制限"
+
+#. placeholder {0}: error.index + 1
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Pressure must not fall as flow rises. Point {0} is below the one before it."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Pressure Offset"
@@ -4529,6 +4690,10 @@ msgstr "クエリ条件 {clauseNumber}: {valueError}"
 msgid "Quick Select"
 msgstr "クイック選択"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Raise this to skip the dry steps below where your valve cracks open — each one still costs a short run."
+msgstr ""
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Ramp Length"
 msgstr "ランプの長さ"
@@ -4595,6 +4760,10 @@ msgstr "生データポイント"
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Reading the saved run back and calculating..."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Reading the saved step back..."
 msgstr ""
 
 #: src/app/notifications.js
@@ -4683,6 +4852,10 @@ msgstr "{name} を削除しますか？"
 #: src/pages/ProfileList/index.jsx
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Remove last"
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 msgid "Remove phase"
@@ -4926,6 +5099,10 @@ msgstr "チャンネルを保存して更新"
 msgid "Save current selection as your new 'Standard'?"
 msgstr "現在の選択を新しい「標準」として保存しますか？"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Save curve"
+msgstr ""
+
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Save failed: {message}"
@@ -4952,6 +5129,10 @@ msgstr "画像を追加するには、先にプロファイルを保存してく
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Save this and the machine will use the fixed Pressure Offset above, not a flow-derived one."
 msgstr "この状態で保存すると、マシンは流量から導出したオフセットではなく、上の固定の圧力オフセットを使用します。"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Save this and the machine will use the fixed Pressure Offset above, not the curve."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analyzerActionBar/MobileStatusActionsMenu.jsx
 msgid "Save to Browser"
@@ -4980,6 +5161,11 @@ msgctxt "scale state"
 msgid "Saved"
 msgstr "保存済み"
 
+#. placeholder {0}: curve.length
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Saved {0} points as the valve curve."
+msgstr ""
+
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Saved scale"
 msgstr "保存済みのスケール"
@@ -5003,6 +5189,7 @@ msgid "Saving profile..."
 msgstr "プロファイルを保存中..."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/ValveSweepCalibration/index.jsx
 msgid "Saving..."
 msgstr "保存中..."
 
@@ -5671,6 +5858,10 @@ msgstr "加熱テストを開始"
 msgid "Start or end compare mode."
 msgstr "比較モードを開始または終了します。"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Start pressure (bar)"
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Start pressure test"
 msgstr "圧力テストを開始"
@@ -5682,6 +5873,10 @@ msgstr ""
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Start Ramp from"
 msgstr "ランプの開始値"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Start sweep"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
@@ -5778,6 +5973,26 @@ msgstr "スチームスイッチがオンのままです"
 msgid "Steam Temp"
 msgstr "スチーム温度"
 
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Step {bar} bar"
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Step {bar} bar: {p} bar, {f} g/s."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Step {bar} bar: no flow — below the valve's cracking pressure."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Step {bar} bar: pump pinned at 100% — {p} bar, {f} g/s. That is the cap."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Step {bar} bar: running..."
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgid "Stick first panel to top"
 msgstr "最初のパネルを上に固定"
@@ -5786,10 +6001,15 @@ msgstr "最初のパネルを上に固定"
 msgid "Stick last panel to bottom"
 msgstr "最後のパネルを下に固定"
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Still could not read it back: {text}"
+msgstr ""
+
 #: src/app/notifications.js
 msgid "Still in steam mode"
 msgstr "まだスチームモードです"
 
+#: src/components/ValveSweepCalibration/index.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "停止"
@@ -5822,6 +6042,10 @@ msgstr "停止: 手動"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "停止: 安全タイムアウト"
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Stopping..."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"
@@ -5944,6 +6168,14 @@ msgctxt "Tuesday, one letter"
 msgid "T"
 msgstr "火"
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Take the portafilter out and put a cup on the scale under the group."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Take the portafilter out, put a cup on your Bluetooth scale under the group, and keep the scale connected. The pump stops between steps, so you can empty the cup then — a full sweep puts roughly 250–300 mL through the group."
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "Tap a profile to select it."
 msgstr "プロファイルをタップすると選択できます。"
@@ -5955,6 +6187,10 @@ msgstr "風袋引き"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare the scale, then place a known weight and calibrate each load cell."
 msgstr "スケールの風袋引きを行ってから既知の重さの分銅を載せ、各ロードセルをキャリブレーションします。"
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Target"
+msgstr ""
 
 #: src/pages/Home/cards/ProfileCard.jsx
 msgctxt "process"
@@ -6067,6 +6303,7 @@ msgstr "テイスティングノート、抽出時の気づきなど..."
 msgid "Tasting notes, brewing observations..."
 msgstr "テイスティングノート、抽出時の気づき..."
 
+#: src/components/ValveSweepCalibration/index.jsx
 #: src/utils/metricDefinitions.js
 msgid "Temp"
 msgstr "温度"
@@ -6084,6 +6321,7 @@ msgstr "温度"
 
 #: src/pages/Home/cards/RecentShotsCard.jsx
 #: src/pages/ProfileEdit/ProfileMainInformation.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/pages/ShotAnalyzer/components/analysisTable/analysisTableModel.js
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 #: src/pages/ShotAnalyzer/components/shotChart/single/SingleShotMetricPreview.jsx
@@ -6120,6 +6358,10 @@ msgstr "温度 (℃)"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Temperature (0 = Default)"
 msgstr "温度（0 = デフォルト）"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Temperature at 100% pump"
+msgstr ""
 
 #: src/components/ExtendedProfileChart.jsx
 msgid "Temperature History"
@@ -6178,6 +6420,10 @@ msgstr "GaggiMate をインストールしていただきありがとうござ�
 #: src/pages/SetupWizard/index.jsx
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "GaggiMate をインストールしていただきありがとうございます！マシンは最初のショットの準備ができました。"
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "That run wasn't a sweep step — tap Finish Calculation to retry."
+msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "That run wasn't the calibration shot — tap Finish Calculation to retry."
@@ -6247,6 +6493,14 @@ msgstr "ファイルに設定オブジェクトが含まれていません。"
 msgid "The firmware version is not known yet"
 msgstr "ファームウェアのバージョンはまだ不明です"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The first point's flow must be above zero. If nothing flowed there, the valve cracks open above that pressure — drop that point."
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The first point's pressure must be above zero."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "The flow was not steady across the window (temperature or pressure not fully settled) — a redo may be more reliable."
 msgstr ""
@@ -6296,6 +6550,14 @@ msgid "The machine targets 1 and 9 bar; you hold each with the steam valve while
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "The measured drop-vs-flow curve. Run Mushroom Valve Calibration under Calibration to fill this automatically, or type points in by hand, lowest flow first. The last column is the reading with the pump pinned at 100% — the most drop the valve can produce, and where the offset is capped."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "The measured points do not make a usable curve"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
 msgstr "物理的な水タンクセンサーが優先されます。"
 
@@ -6322,6 +6584,7 @@ msgid "The pump model on the machine was changed by another device since this pa
 "OK replaces it with your change. Cancel keeps the machine's current model."
 msgstr ""
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "The pump run was too short to measure."
 msgstr ""
@@ -6338,8 +6601,20 @@ msgstr ""
 msgid "The scale disconnected during the measurement — reconnect it and redo this point."
 msgstr ""
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "The scale disconnected during the measurement — reconnect it and redo this step."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "The scale disconnected while the pump was running, so this step can't be used. Reconnect the scale and run the sweep again."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "The scale never connected — the sweep needs it to measure flow."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6366,8 +6641,13 @@ msgstr "2つ目の圧力は1つ目より大きくなければなりません。"
 msgid "The selected profile can't be deleted"
 msgstr "選択中のプロファイルは削除できません"
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "The shot log has too few samples to measure."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "The step did not appear in shot history — was it cancelled?"
 msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
@@ -6407,6 +6687,14 @@ msgstr "テーマと通知"
 msgid "Thermal Feedforward Gain"
 msgstr "熱フィードフォワードゲイン"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "These points differ from the measured curve. The curve is still on record and is used if you switch to Multipoint."
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "These two points were taken from the measured curve."
+msgstr ""
+
 #: src/app/machines.js
 msgid "this address is not a GaggiMate"
 msgstr "このアドレスは GaggiMate ではありません"
@@ -6418,6 +6706,10 @@ msgstr "このブラウザーは MP4 動画を録画できません。代わり�
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "This browser records replay video as WebM natively."
 msgstr "このブラウザーはリプレイ動画を WebM でネイティブに録画します。"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "This curve cannot be used."
+msgstr ""
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "This feature allows connection to a Home Assistant or MQTT installation and push the current state. This feature is deprecated for usage with Home Assistant. Please see the <0>Home Assistant Integration</0> for a more up-to-date solution."
@@ -6517,6 +6809,11 @@ msgstr "固定したプロファイルを先頭に表示"
 msgid "Toggle pinned shots first"
 msgstr "固定したショットを先頭に表示"
 
+#. placeholder {0}: Math.round(cur)
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Too hot to measure ({0} °C) — water flashes to steam. Let it cool."
+msgstr ""
+
 #. placeholder {0}: fmt(curTemp, 0)
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Too hot to measure ({0} °C). Run some water or wait until it's below {CUSTOM_MAX_TEMP_C} °C."
@@ -6524,6 +6821,10 @@ msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Too hot to measure ({temp} °C). Run some water or wait until it's below {CUSTOM_MAX_TEMP_C} °C, then Start pump."
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Too many points for the model to hold."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
@@ -6591,6 +6892,10 @@ msgstr "目標でオフ"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "開始時にオン、目標でオフ"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Two point calibration"
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"
@@ -6682,6 +6987,10 @@ msgstr "未評価のみ"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Unsaved changes to the pump model."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "unsteady"
 msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
@@ -6980,7 +7289,16 @@ msgstr "コントローラーの設定を待機中…"
 msgid "Waiting for scale…"
 msgstr ""
 
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
+msgid "Waiting for the machine to reach {temp} °C..."
+msgstr ""
+
+#: src/components/ValveSweepCalibration/index.jsx
+msgid "Waiting for the scale..."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 msgid "Waiting for your Bluetooth scale to connect..."
 msgstr ""
 
@@ -6993,6 +7311,7 @@ msgid "Waiting for your controller to identify its board. Please keep the machin
 msgstr "コントローラーがボードを識別するのを待っています。マシンを接続したままにしてください。"
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
+#: src/components/ValveSweepCalibration/useValveSweepCalibration.js
 msgid "Waking the machine..."
 msgstr ""
 
