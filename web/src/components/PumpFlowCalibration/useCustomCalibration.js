@@ -488,16 +488,6 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     await captureFromLog(preIdsRef.current);
   }, [step, pushLog, captureFromLog]);
 
-  // Re-run the point that just failed (scale drop, or a window that won't fit), keeping the points
-  // already accepted. The session is still alive (failPoint left it up), so prepPoint re-selects the
-  // cal profile and waits for the scale, exactly like a normal next point.
-  const redoPoint = useCallback(async () => {
-    setErrorRedoable(false);
-    cancelledRef.current = false;
-    capturingRef.current = false;
-    await prepPoint(pointsRef.current.length);
-  }, [prepPoint]);
-
   const stopAndCapture = useCallback(() => {
     if (!pumpingRef.current || capturingRef.current) return;
     capturingRef.current = true;
@@ -547,6 +537,17 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     },
     [apiService, pushLog],
   );
+
+  // Re-run the point that just failed (scale drop, or a window that won't fit), keeping the points
+  // already accepted. The session is still alive (failPoint left it up), so prepPoint re-selects the
+  // cal profile and waits for the scale, exactly like a normal next point. Defined after prepPoint so
+  // its dependency array doesn't read prepPoint before initialization (that throws on every render).
+  const redoPoint = useCallback(async () => {
+    setErrorRedoable(false);
+    cancelledRef.current = false;
+    capturingRef.current = false;
+    await prepPoint(pointsRef.current.length);
+  }, [prepPoint]);
 
   // Drive the point sequence: resolve kept points immediately, hand measured points to the UI.
   const proceed = useCallback(
