@@ -80,7 +80,11 @@ function StepsTable({ steps, onDrop, canDrop }) {
                   </span>
                 )}
                 {s.stored && canDrop && (
-                  <button type='button' className='btn btn-ghost btn-xs' onClick={() => onDrop(s.target)}>
+                  <button
+                    type='button'
+                    className='btn btn-ghost btn-xs'
+                    onClick={() => onDrop(s.target)}
+                  >
                     <Trans>Drop</Trans>
                   </button>
                 )}
@@ -113,7 +117,9 @@ function CurveSummary({ curve, problem }) {
       {sample.length > 0 && (
         <div className='mt-1 text-xs opacity-70'>
           <Trans>Offset this would apply:</Trans>{' '}
-          {sample.map(q => `${q.toFixed(1)} g/s → ${valveCurveAt(curve, q).toFixed(2)} bar`).join(', ')}
+          {sample
+            .map(q => `${q.toFixed(1)} g/s → ${valveCurveAt(curve, q).toFixed(2)} bar`)
+            .join(', ')}
         </div>
       )}
     </div>
@@ -195,9 +201,24 @@ export default function ValveSweepCalibration({ currentCoeffs, onApplied }) {
         </p>
       )}
 
+      {cal.step === SWEEP_STEP.ERROR && cal.errorRedoable && cal.steps.some(s => s.stored) && (
+        <p className='mt-3 text-sm'>
+          <Trans>
+            The steps below were measured before this went wrong and are still held — redo the
+            failed step to carry on from it, or keep what you have.
+          </Trans>
+        </p>
+      )}
+
       <Progress active={cal.active} />
-      <StepsTable steps={cal.steps} onDrop={cal.dropStep} canDrop={cal.step === SWEEP_STEP.REVIEW} />
-      {cal.step === SWEEP_STEP.REVIEW && <CurveSummary curve={cal.curve} problem={cal.curveProblem} />}
+      <StepsTable
+        steps={cal.steps}
+        onDrop={cal.dropStep}
+        canDrop={cal.step === SWEEP_STEP.REVIEW}
+      />
+      {cal.step === SWEEP_STEP.REVIEW && (
+        <CurveSummary curve={cal.curve} problem={cal.curveProblem} />
+      )}
       {cal.logs.length > 0 && <LogPanel logs={cal.logs} />}
 
       <div className='mt-4 flex flex-wrap gap-2'>
@@ -221,6 +242,16 @@ export default function ValveSweepCalibration({ currentCoeffs, onApplied }) {
             <Trans>Finish Calculation</Trans>
           </button>
         )}
+        {cal.step === SWEEP_STEP.ERROR && cal.errorRedoable && (
+          <button type='button' className='btn btn-primary btn-sm' onClick={cal.redoFromFailedStep}>
+            <Trans>Redo {cal.failedTarget?.toFixed(1)} bar and continue</Trans>
+          </button>
+        )}
+        {cal.step === SWEEP_STEP.ERROR && cal.errorRedoable && !cal.curveProblem && (
+          <button type='button' className='btn btn-sm' onClick={cal.finishWithMeasured}>
+            <Trans>Keep the {cal.curve.length} steps measured so far</Trans>
+          </button>
+        )}
         {cal.step === SWEEP_STEP.REVIEW && !cal.saved && (
           <button
             type='button'
@@ -234,7 +265,11 @@ export default function ValveSweepCalibration({ currentCoeffs, onApplied }) {
         )}
         {(cal.step === SWEEP_STEP.REVIEW || cal.step === SWEEP_STEP.ERROR) && (
           <button type='button' className='btn btn-ghost btn-sm' onClick={cal.reset}>
-            <Trans>Close</Trans>
+            {cal.step === SWEEP_STEP.ERROR && cal.errorRedoable ? (
+              <Trans>Start over</Trans>
+            ) : (
+              <Trans>Close</Trans>
+            )}
           </button>
         )}
       </div>

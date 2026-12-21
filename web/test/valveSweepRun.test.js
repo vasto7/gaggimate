@@ -385,3 +385,49 @@ test('a read-back failure is retryable; a measurement failure is not', async () 
     e => e.code === SWEEP_ERROR.SCALE_DROPPED && e.retryable === false,
   );
 });
+
+// --- an expensive run must survive a late failure ----------------------------------------------
+
+test('a failure part-way through keeps the steps already measured', async () => {
+  // The whole point of the sweep is the measured steps: eight of them is minutes of pumping and a
+  // few hundred mL of water. A step failing at the far end must not discard the ones before it.
+  const { m, deps } = makeMachine({
+    scaleControl: s => {
+      if (s.target >= 6.0) s.scaleUp = false; // dies well into the march
+    },
+  });
+  let caught = null;
+  await runValveSweep(deps, CONFIG).catch(e => {
+    caught = e;
+  });
+  assert.ok(caught, 'the run should have failed');
+  assert.equal(caught.code, SWEEP_ERROR.SCALE_LOST_DURING_RUN);
+  assert.ok(Array.isArray(caught.steps), 'the error must carry what was measured');
+
+  const stored = caught.steps.filter(s => s.stored);
+  assert.ok(stored.length >= 3, `expected several measured steps, got ${stored.length}`);
+  assert.deepEqual(
+    stored.map(s => s.target),
+    [4.0, 4.5, 5.0, 5.5],
+    'every step before the failure is kept, and only those',
+  );
+  // And they are real measurements, not placeholders.
+  for (const s of stored) {
+    assert.ok(s.flow > 0 && s.pressure > 0);
+    assert.ok(Math.abs(s.flow - valveFlowAt(s.target)) < 0.03);
+  }
+  assert.equal(m.pumping, false);
+});
+
+test('resuming from the failed step tops up the curve rather than restarting it', async () => {
+  // What a redo does: run again from the failed target. The caller merges by target, so the
+  // earlier steps stay and the retried one replaces its failed attempt.
+  const { deps } = makeMachine();
+  const { steps } = await runValveSweep(deps, { ...CONFIG, startBar: 6.0 });
+  assert.deepEqual(
+    steps.map(s => s.target),
+    [6.0, 6.5, 7.0],
+    'a resume covers only the remaining steps',
+  );
+  assert.equal(steps[steps.length - 1].pinned, true, 'and still finds the cap');
+});

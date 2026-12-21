@@ -40,6 +40,7 @@ import {
   SWEEP_MAX_TEMP_C,
 } from './constants.js';
 import { valveSweepProfile } from './profile.js';
+import { CUSTOM_CALIBRATION_PROFILE_ID, CALIBRATION_PROFILE_ID } from '../PumpFlowCalibration/profile.js';
 import { SWEEP_ERROR, analyzeValveWindow, curveFromSweep, isPinnedStep } from '../../utils/valveSweep.js';
 import { SWEEP_EVENT, SweepAborted, measureStep, runValveSweep } from '../../utils/valveSweepRun.js';
 import { formatValveCurve, valveCurveError } from '../../utils/valveCurve.js';
@@ -61,7 +62,7 @@ function sweepErrorText(code) {
     case SWEEP_ERROR.SCALE_LOST_DURING_RUN:
       return t`The scale disconnected while the pump was running, so this step can't be used. Reconnect the scale and run the sweep again.`;
     case 'shot-not-found':
-      return t`The step did not appear in shot history — was it cancelled?`;
+      return t`The machine hasn't finished saving that run yet. Give it a moment and tap Finish Calculation again.`;
     case 'wrong-shot':
       return t`That run wasn't a sweep step — tap Finish Calculation to retry.`;
     default:
@@ -93,10 +94,15 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [canFinishCalc, setCanFinishCalc] = useState(false);
+  const [errorRedoable, setErrorRedoable] = useState(false);
 
   const abortRef = useRef(false);
   const sessionRef = useRef(false);
   const prevProfileRef = useRef(null);
+  const restorePendingRef = useRef(false); // machine may be on the sweep profile; cleared only on a real restore
+  const stepsRef = useRef([]); // accumulated from the run's events, so a failure cannot discard them
+  const failedTargetRef = useRef(null); // which step to resume from after a redoable failure
+  const sweepingRef = useRef(false); // a failure after this point is a step failure, not setup
   const tickRef = useRef(null);
   const pendingRef = useRef(null); // { target, preIds } — what Finish Calculation would re-fit
 
@@ -126,20 +132,46 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
   const endSession = useCallback(async () => {
     clearTick();
     stopPump();
-    if (prevProfileRef.current && apiService) {
+    // Only while a restore is still owed: once a profile is back, a later endSession must not
+    // re-select and land somewhere the user did not start from.
+    if (apiService && restorePendingRef.current) {
+      let restored = false;
       try {
-        await apiService.request({ tp: 'req:profiles:select', id: prevProfileRef.current });
+        let profileToRestore = prevProfileRef.current;
+        if (!profileToRestore) {
+          // We never learned what was selected, or an earlier restore failed offline. Fall back to
+          // the first profile that isn't a calibration one, so the machine is never stranded on
+          // the sweep profile. Mirrors the guided fix (jniebuhr#909).
+          const list = await apiService.request({ tp: 'req:profiles:list', minimal: true });
+          profileToRestore = list.profiles?.find(
+            p =>
+              p.id !== VALVE_SWEEP_PROFILE_ID &&
+              p.id !== CUSTOM_CALIBRATION_PROFILE_ID &&
+              p.id !== CALIBRATION_PROFILE_ID,
+          )?.id;
+        }
+        if (profileToRestore) {
+          await apiService.request({ tp: 'req:profiles:select', id: profileToRestore });
+          prevProfileRef.current = null;
+          restorePendingRef.current = false;
+          restored = true;
+        } else {
+          pushLog(t`No other profile found to switch back to.`, 'warn');
+        }
       } catch (e) {
         const message = e.message;
         pushLog(t`Could not restore your profile: ${message}`, 'warn');
+        // Keep prevProfileRef and restorePendingRef so a later exit, once reconnected, retries.
       }
-      prevProfileRef.current = null;
-    }
-    if (apiService) {
-      try {
-        await apiService.request({ tp: 'req:profiles:delete', id: VALVE_SWEEP_PROFILE_ID });
-      } catch {
-        // may not exist — ignore
+      // Delete the sweep profile only once something else is actually selected. Deleting it while
+      // the machine may still be on it would leave the machine pointing at a profile that no
+      // longer exists — worse than the stray entry that lingers until the next clean exit.
+      if (restored) {
+        try {
+          await apiService.request({ tp: 'req:profiles:delete', id: VALVE_SWEEP_PROFILE_ID });
+        } catch {
+          // may not exist / offline — ignore
+        }
       }
     }
     sessionRef.current = false;
@@ -214,6 +246,15 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
         return;
       }
       const bar = e.target?.toFixed(1);
+      // Record before logging. The run emits a step as soon as it is finished, so the accepted
+      // ones survive a later step throwing — a thirteen-step sweep that dies at step nine keeps
+      // steps one to eight, which are minutes of pumping and a few hundred mL of water.
+      if (e.step) {
+        stepsRef.current = [...stepsRef.current.filter(x => x.target !== e.step.target), e.step].sort(
+          (a, b) => a.target - b.target,
+        );
+        setSteps(stepsRef.current);
+      }
       switch (e.type) {
         case SWEEP_EVENT.STEP_BEGIN:
           pushLog(t`Step ${bar} bar: running...`);
@@ -262,6 +303,7 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
       sleep,
       poll,
       checkAbort,
+      onProgress: () => pushLog(t`Waiting for the machine to finish saving the run...`),
       emit,
       onPending: p => {
         pendingRef.current = p;
@@ -270,14 +312,90 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
     [apiService, stopPump, analyze, sleep, poll, checkAbort, emit, pushLog],
   );
 
+  // Terminal: the run can't continue and nothing is owed. Tears the session down.
   const fail = useCallback(
     async message => {
       pushLog(t`Error: ${message}`, 'err');
+      setErrorRedoable(false);
       setStep(SWEEP_STEP.ERROR);
       await endSession();
     },
     [pushLog, endSession],
   );
+
+  // A step failed, but the steps already measured are good. Keep the session alive — the machine
+  // stays on the sweep profile so a redo can resume at once — and offer to redo just that step.
+  // Tearing down here would throw away the expensive part of the run.
+  const failStep = useCallback(
+    async (message, target) => {
+      pushLog(t`Error: ${message}`, 'err');
+      failedTargetRef.current = target ?? null;
+      setErrorRedoable(true);
+      setStep(SWEEP_STEP.ERROR);
+      clearTick();
+      stopPump();
+    },
+    [pushLog, clearTick, stopPump],
+  );
+
+  // The staircase itself, shared by Begin and Redo. Steps are accumulated by `emit` as they
+  // finish, so this only has to decide what a failure means.
+  const march = useCallback(
+    async fromBar => {
+      sweepingRef.current = true;
+      setActive(null);
+      setCanFinishCalc(false);
+      setErrorRedoable(false);
+      setStep(SWEEP_STEP.SWEEPING);
+      try {
+        await runValveSweep(deps, { ...sweepConfig, startBar: fromBar });
+        setActive(null);
+        sweepingRef.current = false;
+        setStep(SWEEP_STEP.REVIEW);
+        await endSession();
+      } catch (e) {
+        setActive(null);
+        sweepingRef.current = false;
+        if (e instanceof SweepAborted) throw e;
+        // Offer the re-fit only when reading the run back is what failed: the shot is on the
+        // machine, so retrying can work. A failure of the measurement itself can't be re-fitted
+        // from the same shot — but the step can be re-run, which is what failStep offers.
+        if (pendingRef.current && e.retryable) setCanFinishCalc(true);
+        await failStep(sweepErrorText(e.code) ?? e.message, pendingRef.current?.target);
+      }
+    },
+    [deps, sweepConfig, endSession, failStep],
+  );
+
+  // Re-run only the failed step and carry on from there, keeping everything already measured.
+  const redoFromFailedStep = useCallback(async () => {
+    const from = failedTargetRef.current;
+    if (from === null || from === undefined) return;
+    const bar = from.toFixed(1);
+    pushLog(t`Redoing step ${bar} bar and continuing from there...`);
+    abortRef.current = false;
+    sessionRef.current = true;
+    try {
+      await march(from);
+    } catch (e) {
+      if (e instanceof SweepAborted) {
+        pushLog(t`Cancelled.`, 'warn');
+        setStep(SWEEP_STEP.IDLE);
+        await endSession();
+        return;
+      }
+      await fail(sweepErrorText(e.code) ?? e.message);
+    }
+  }, [march, pushLog, endSession, fail]);
+
+  // Stop here and keep what was measured. Useful when a step keeps failing but the curve already
+  // covers the range: the points below it are still a usable model.
+  const finishWithMeasured = useCallback(async () => {
+    sweepingRef.current = false;
+    setErrorRedoable(false);
+    setStep(SWEEP_STEP.REVIEW);
+    await endSession();
+  }, [endSession]);
 
   const begin = useCallback(async () => {
     if (!apiService || sessionRef.current) return;
@@ -291,6 +409,11 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
       const status = machine.value?.status || {};
       const prev = status.selectedProfileId;
       if (prev && prev !== VALVE_SWEEP_PROFILE_ID) prevProfileRef.current = prev;
+      // From here the machine may end up on the sweep profile, so a restore is owed until one
+      // actually succeeds — including if the user simply navigates away.
+      restorePendingRef.current = true;
+      stepsRef.current = [];
+      failedTargetRef.current = null;
 
       pushLog(t`Take the portafilter out and put a cup on the scale under the group.`);
       pushLog(t`Waking the machine...`);
@@ -326,12 +449,7 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
         throw new Error(t`Too hot to measure (${Math.round(cur)} °C) — water flashes to steam. Let it cool.`);
       }
 
-      setStep(SWEEP_STEP.SWEEPING);
-      const { steps: measured } = await runValveSweep(deps, sweepConfig);
-      setSteps(measured);
-      setActive(null);
-      setStep(SWEEP_STEP.REVIEW);
-      await endSession();
+      await march(startBar);
     } catch (e) {
       setActive(null);
       if (e instanceof SweepAborted) {
@@ -340,14 +458,9 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
         await endSession();
         return;
       }
-      // Offer the re-fit only when reading the run back is what failed: the shot is on the
-      // machine, so retrying can work. For a failure of the measurement itself — a scale that
-      // dropped mid-window — re-fitting the same shot hits the same gap, so the step ends with a
-      // plain Back rather than a button that can only fail again.
-      if (pendingRef.current && e.retryable) setCanFinishCalc(true);
       await fail(sweepErrorText(e.code) ?? e.message);
     }
-  }, [apiService, temp, startBar, pushLog, poll, deps, sweepConfig, endSession, fail]);
+  }, [apiService, temp, startBar, pushLog, poll, endSession, fail, march]);
 
   // Recovery: the step's run is already on the machine; re-fetch and re-fit without re-pumping.
   const finishCalculation = useCallback(async () => {
@@ -363,6 +476,7 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
         profileId: VALVE_SWEEP_PROFILE_ID,
         sleep,
         config: sweepConfig,
+        onProgress: () => pushLog(t`Waiting for the machine to finish saving the run...`),
       });
       pendingRef.current = null;
       setCanFinishCalc(false);
@@ -427,6 +541,9 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
   }, [curve, curveProblem, pushLog, onApplied]);
 
   const reset = useCallback(() => {
+    stepsRef.current = [];
+    failedTargetRef.current = null;
+    setErrorRedoable(false);
     setSteps([]);
     setLogs([]);
     setSaved(false);
@@ -438,8 +555,11 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
       abortRef.current = true;
       clearTick();
       stopPump();
+      // Backing out of the page marks the session ended, so this must key off the restore being
+      // owed as well — otherwise the machine is left sitting on the sweep profile.
+      if (sessionRef.current || restorePendingRef.current) void endSession();
     };
-  }, [clearTick, stopPump]);
+  }, [clearTick, stopPump, endSession]);
 
   return {
     step,
@@ -455,6 +575,10 @@ export function useValveSweepCalibration({ currentCoeffs, onApplied }) {
     saving,
     saved,
     canFinishCalc,
+    errorRedoable,
+    failedTarget: failedTargetRef.current,
+    redoFromFailedStep,
+    finishWithMeasured,
     begin,
     cancel,
     apply,
