@@ -1,5 +1,4 @@
-import { computed } from '@preact/signals';
-import { useState } from 'preact/hooks';
+import { computed, signal } from '@preact/signals';
 import { machine } from '../../services/ApiService.js';
 import { PHASE } from './constants.js';
 import IdleSection from './IdleSection.jsx';
@@ -12,9 +11,13 @@ import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
 import { STEP, useCustomCalibration } from './useCustomCalibration.js';
 
 const connected = computed(() => machine.value.connected);
+// Module-level so the chosen method survives a remount (e.g. a browser back-out): otherwise it
+// resets to Guided and strands the user on the guided intro, whose Cancel is an upstream no-op.
+const calMode = signal(CAL_MODE.GUIDED);
 
 export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
-  const [mode, setMode] = useState(CAL_MODE.GUIDED);
+  const mode = calMode.value;
+  const setMode = v => (calMode.value = v);
 
   // Both hooks are instantiated every render (hook rules); only the selected one
   // is ever driven. The unselected one sits idle and does nothing.

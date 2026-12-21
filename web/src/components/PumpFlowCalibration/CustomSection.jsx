@@ -320,6 +320,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
     saving,
     saved,
     canFinishCalc,
+    errorRedoable,
     canBegin,
     beginBlockReason,
   } = custom;
@@ -565,10 +566,13 @@ export default function CustomSection({ custom, currentCoeffs }) {
             </>
           )}
           {step === STEP.ANALYZING && (
-            <PrimaryButton disabled>
-              <FontAwesomeIcon icon={faSpinner} spin />
-              <Trans>Analyzing…</Trans>
-            </PrimaryButton>
+            <>
+              <CancelButton />
+              <PrimaryButton disabled>
+                <FontAwesomeIcon icon={faSpinner} spin />
+                <Trans>Analyzing…</Trans>
+              </PrimaryButton>
+            </>
           )}
           {step === STEP.REVIEW && (
             <>
@@ -612,7 +616,17 @@ export default function CustomSection({ custom, currentCoeffs }) {
               </PrimaryButton>
             </>
           )}
-          {step === STEP.ERROR && !canFinishCalc && (
+          {step === STEP.ERROR && !canFinishCalc && errorRedoable && (
+            <>
+              <SecondaryButton onClick={requestCancel}>
+                <Trans>Start over</Trans>
+              </SecondaryButton>
+              <PrimaryButton onClick={custom.redoPoint} disabled={!connected}>
+                <Trans>Redo this point</Trans>
+              </PrimaryButton>
+            </>
+          )}
+          {step === STEP.ERROR && !canFinishCalc && !errorRedoable && (
             <PrimaryButton onClick={custom.cancel}>
               <Trans>Back</Trans>
             </PrimaryButton>

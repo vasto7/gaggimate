@@ -861,6 +861,10 @@ msgstr "Cancel renaming"
 msgid "Cancel replay export"
 msgstr "Cancel replay export"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Cancelled."
+msgstr "Cancelled."
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Cannot delete the last schedule"
 msgstr "Cannot delete the last schedule"
@@ -3479,6 +3483,7 @@ msgstr "No notes added"
 msgid "No other machines found."
 msgstr "No other machines found."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "No other profile found to switch back to."
@@ -4634,6 +4639,10 @@ msgstr "Recording replay..."
 msgid "Redo"
 msgstr "Redo"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Redo this point"
+msgstr "Redo this point"
+
 #. placeholder {0}: pointIndexRef.current + 1
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Redoing point {0}."
@@ -5671,6 +5680,10 @@ msgstr "Start heating test"
 msgid "Start or end compare mode."
 msgstr "Start or end compare mode."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Start over"
+msgstr "Start over"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Start pressure test"
 msgstr "Start pressure test"
@@ -6271,6 +6284,10 @@ msgstr "The machine does not read this figure — it only places the cap in the 
 msgid "The machine has been in steam mode for 5 minutes."
 msgstr "The machine has been in steam mode for 5 minutes."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation."
+msgstr "The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation."
+
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "The machine is awake. Pair your Bluetooth scale now — the run starts on its own once the scale is connected."
 msgstr "The machine is awake. Pair your Bluetooth scale now — the run starts on its own once the scale is connected."
@@ -6335,17 +6352,13 @@ msgstr "The pump run was too short to measure."
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 
-#: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "The run did not appear in shot history — was it cancelled?"
-msgstr "The run did not appear in shot history — was it cancelled?"
-
 #: src/utils/pumpFlowCalibration.js
 msgid "The scale disconnected during the measurement — reconnect it and redo this point."
 msgstr "The scale disconnected during the measurement — reconnect it and redo this point."
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point."
-msgstr "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point."
+msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo this point."
+msgstr "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo this point."
 
 #: src/utils/pumpFlowCalibration.js
 msgid "The scale saw no weight increase in the window — is a scale under the outlet?"
@@ -6984,6 +6997,10 @@ msgstr "Waiting for controller configuration…"
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Waiting for scale…"
 msgstr "Waiting for scale…"
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Waiting for the machine to finish saving the run..."
+msgstr "Waiting for the machine to finish saving the run..."
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Waiting for your Bluetooth scale to connect..."

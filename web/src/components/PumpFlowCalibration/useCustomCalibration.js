@@ -7,7 +7,7 @@ import {
   parseCoeffs,
 } from '../../utils/pumpFlowCalibration.js';
 import { fetchAndParseShot, fetchShotIndex, getSettings, postSettings } from './api.js';
-import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID } from './profile.js';
+import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID, CALIBRATION_PROFILE_ID } from './profile.js';
 import {
   CUSTOM_DEFAULT_TEMP_C,
   CUSTOM_MAX_PRESSURE_BAR,
@@ -120,10 +120,13 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   // True while in ERROR after a run was captured: the shot is saved on the machine, so the finalize
   // (read-back + fit) can be retried without re-pumping. Drives the "Finish Calculation" button.
   const [canFinishCalc, setCanFinishCalc] = useState(false);
+  const [errorRedoable, setErrorRedoable] = useState(false); // ERROR was a point-measurement failure, so the point can be re-run keeping the others
 
   // Sequence/session bookkeeping that must survive async user interaction.
   const sessionRef = useRef(false);
   const prevProfileRef = useRef(null);
+  const restorePendingRef = useRef(false); // machine may be on the cal profile; cleared only on a successful restore
+  const cancelledRef = useRef(false); // set by cancel() to abort an in-flight read-back wait
   const pointsRef = useRef([]);
   const pointIndexRef = useRef(0);
   const modesRef = useRef(['measure', 'measure']);
@@ -201,20 +204,37 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     stopPump();
     pumpingRef.current = false;
     measuringRef.current = false;
-    if (prevProfileRef.current && apiService) {
+    // Only when a restore is still owed: once we've put a profile back, a later endSession must not
+    // re-select (it could land on a different profile than the one the user started on).
+    if (apiService && restorePendingRef.current) {
+      // Put a usable profile back. Mirrors the guided fix (jniebuhr#909): if we don't have the
+      // user's previous profile remembered — or an earlier restore failed while offline — fall back
+      // to the first non-calibration profile so the machine is never stranded on the cal profile.
+      // On failure keep prevProfileRef and the restore-pending flag so a later exit retries.
       try {
-        await apiService.request({ tp: 'req:profiles:select', id: prevProfileRef.current });
+        let profileToRestore = prevProfileRef.current;
+        if (!profileToRestore) {
+          const list = await apiService.request({ tp: 'req:profiles:list', minimal: true });
+          profileToRestore = list.profiles?.find(
+            p => p.id !== CUSTOM_CALIBRATION_PROFILE_ID && p.id !== CALIBRATION_PROFILE_ID,
+          )?.id;
+        }
+        if (profileToRestore) {
+          await apiService.request({ tp: 'req:profiles:select', id: profileToRestore });
+          prevProfileRef.current = null;
+          restorePendingRef.current = false;
+        } else {
+          pushLog(t`No other profile found to switch back to.`, 'warn');
+        }
       } catch (e) {
         const message = e.message;
         pushLog(t`Could not restore your profile: ${message}`, 'warn');
+        // Keep prevProfileRef and restorePendingRef so a later exit (once reconnected) retries.
       }
-      prevProfileRef.current = null;
-    }
-    if (apiService) {
       try {
         await apiService.request({ tp: 'req:profiles:delete', id: CUSTOM_CALIBRATION_PROFILE_ID });
       } catch {
-        // may not exist — ignore
+        // may not exist / offline — ignore
       }
     }
     sessionRef.current = false;
@@ -229,21 +249,38 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     [pushLog, endSession],
   );
 
+  // A measurement failed on the current point (scale dropped, or the window won't fit). Unlike fail(),
+  // this keeps the session alive (machine stays on the cal profile) and marks the error redo-able, so
+  // the user can re-run just this point — keeping the points already accepted — instead of starting
+  // over. "Start over" from the error does the full teardown + profile restore.
+  const failPoint = useCallback(
+    message => {
+      pushLog(t`Error: ${message}`, 'err');
+      clearLiveTimers();
+      stopPump();
+      pumpingRef.current = false;
+      measuringRef.current = false;
+      setMeasuring(false);
+      capturingRef.current = false;
+      setCanFinishCalc(false);
+      setErrorRedoable(true);
+      setStep(STEP.ERROR);
+    },
+    [pushLog, clearLiveTimers, stopPump],
+  );
+
   // The scale dropped while the pump was running. The fit needs an unbroken scale across the window,
   // so the run can't be used — stop the pour now instead of letting it run to the settle/measure cap,
   // and fail. Not retryable (re-fitting the saved shot would hit the same gap), so no Finish Calculation.
-  const abortForScaleLoss = useCallback(async () => {
+  const abortForScaleLoss = useCallback(() => {
     if (capturingRef.current || !pumpingRef.current) return;
     capturingRef.current = true;
     pumpingRef.current = false;
-    measuringRef.current = false;
-    setMeasuring(false);
     scaleDropCountRef.current = 0;
-    setCanFinishCalc(false);
-    await fail(
-      t`The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point.`,
+    failPoint(
+      t`The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo this point.`,
     );
-  }, [fail]);
+  }, [failPoint]);
   scaleAbortRef.current = abortForScaleLoss;
 
   // Called at the top of each live monitor tick while the pump runs. Counts consecutive disconnected
@@ -299,6 +336,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
 
   const waitForSavedShot = useCallback(async preIds => {
     for (let attempt = 1; attempt <= SHOT_SAVED_POLL_RETRIES; attempt++) {
+      if (cancelledRef.current) throw new Error(t`Cancelled.`);
       if (savedShotIdRef.current !== null) return savedShotIdRef.current;
       const index = await fetchShotIndex();
       // Scope to THIS cal mode's own runs: with a second client on the machine, "newest shot not
@@ -309,6 +347,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         .filter(e => !preIds.has(e.id) && e.profileId === CUSTOM_CALIBRATION_PROFILE_ID)
         .sort((a, b) => b.timestamp - a.timestamp);
       if (fresh.length) return fresh[0].id;
+      // After a client drop the machine keeps pumping to its own cap and only saves the run when
+      // that ends, so the shot can appear several seconds late. Only say so once we're past the
+      // normal save delay (~3 s of extended recording), so a healthy run doesn't flash this.
+      if (attempt === 5) pushLog(t`Waiting for the machine to finish saving the run...`);
       if (attempt === SHOT_SAVED_POLL_RETRIES) break;
       await new Promise(resolve => {
         const timer = setTimeout(resolve, SHOT_SAVED_POLL_DELAY_MS);
@@ -319,8 +361,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       });
       savedWakeRef.current = null;
     }
-    throw new Error(t`The run did not appear in shot history — was it cancelled?`);
-  }, []);
+    throw new Error(t`The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation.`);
+  }, [pushLog]);
 
   // Fetch the just-finished run's log, fit the window, and hold the point for Review (not pushed yet).
   // Two phases with different recoverability:
@@ -346,6 +388,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
           throw new Error(t`That run wasn't the calibration shot — tap Finish Calculation to retry.`);
         }
       } catch (e) {
+        if (cancelledRef.current) return; // user cancelled the wait; cancel() owns the UI from here
         // Reading the run back failed, but the shot is saved on the machine — offer to retry the
         // read-back (see finishCalculation) rather than discarding a completed run.
         setCanFinishCalc(true);
@@ -427,13 +470,13 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         setReviewPoint(rp);
         setStep(STEP.REVIEW);
       } catch (e) {
+        if (cancelledRef.current) return; // user cancelled; cancel() owns the UI from here
         // The run read back fine; the measurement itself won't fit (e.g. the scale dropped mid-window).
-        // Re-fitting the same shot would fail the same way, so this is terminal — no Finish Calculation.
-        setCanFinishCalc(false);
-        await fail(e.message);
+        // Re-fitting the same shot can't help, but re-running this point can — keep the others.
+        failPoint(e.message);
       }
     },
-    [waitForSavedShot, detachListeners, pushLog, currentCoeffs, fail, endSession],
+    [waitForSavedShot, detachListeners, pushLog, currentCoeffs, failPoint, endSession],
   );
 
   // Recovery from a finalize failure: the run is already saved on the machine, so re-fetch and re-fit
@@ -444,6 +487,16 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     pushLog(t`Reading the saved run back and calculating...`);
     await captureFromLog(preIdsRef.current);
   }, [step, pushLog, captureFromLog]);
+
+  // Re-run the point that just failed (scale drop, or a window that won't fit), keeping the points
+  // already accepted. The session is still alive (failPoint left it up), so prepPoint re-selects the
+  // cal profile and waits for the scale, exactly like a normal next point.
+  const redoPoint = useCallback(async () => {
+    setErrorRedoable(false);
+    cancelledRef.current = false;
+    capturingRef.current = false;
+    await prepPoint(pointsRef.current.length);
+  }, [prepPoint]);
 
   const stopAndCapture = useCallback(() => {
     if (!pumpingRef.current || capturingRef.current) return;
@@ -460,6 +513,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   // Select the profile at a point's temperature and wait (one-sided) until hot enough.
   const prepPoint = useCallback(
     async i => {
+      setErrorRedoable(false); // starting a point attempt — any prior redo-able error is cleared
       const target = tempsRef.current[i];
       pushLog(t`Preparing point ${i + 1} (target ${target} °C)...`);
       await apiService.request({
@@ -569,6 +623,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
       setCanFinishCalc(false);
       capturingRef.current = false;
       scaleDropCountRef.current = 0;
+      cancelledRef.current = false;
+      restorePendingRef.current = true;
+      setErrorRedoable(false);
       sessionRef.current = true;
 
       const needMeasure = modes[0] === 'measure' || modes[1] === 'measure';
@@ -766,6 +823,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   }, [pushLog, prepPoint, apiService, fail]);
 
   const cancel = useCallback(async () => {
+    cancelledRef.current = true; // abort an in-flight read-back poll (checked in waitForSavedShot)
+    savedWakeRef.current?.(); // break its sleep immediately so it stops without waiting out the poll
     await endSession();
     setStep(STEP.IDLE);
     setPointIndex(0);
@@ -782,6 +841,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     setSaved(false);
     setSaving(false);
     setCanFinishCalc(false);
+    setErrorRedoable(false);
     setLogs([]);
     loadStored();
   }, [endSession, loadStored]);
@@ -835,7 +895,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   // Safety net: if the component unmounts mid-session, put the machine back.
   useEffect(() => {
     return () => {
-      if (sessionRef.current) {
+      cancelledRef.current = true; // stop any in-flight read-back poll from running on after unmount
+      // Restore even if the session was already marked ended: a drop may have left the machine on
+      // the cal profile with the restore still owed (restorePendingRef), which endSession retries.
+      if (sessionRef.current || restorePendingRef.current) {
         clearLiveTimers();
         detachListeners();
         stopPump();
@@ -897,6 +960,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     reviewKeepCurrent,
     reviewRedo,
     finishCalculation,
+    redoPoint,
+    errorRedoable,
     cancel,
     reset: cancel,
     apply,

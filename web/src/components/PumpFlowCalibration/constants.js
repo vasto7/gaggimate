@@ -13,7 +13,11 @@ export const MODE_BREW = 1;
 export const SHOT_END_TIMEOUT_MS = 5 * 60 * 1000;
 export const POST_MODE_SETTLE_MS = 1500;
 // Extended recording (scale settling) delays the index entry by up to ~3 s after the pump stops.
-export const SHOT_SAVED_POLL_RETRIES = 15;
+// Longer than that for the Finish-Calculation recovery: after a client drop the machine keeps
+// pumping to its own ~125 s cap and only saves the run when that ends, so the shot can appear well
+// after the connection is back. The poll shows progress and can be cancelled, so a patient wait
+// beats failing early and making the user tap Finish again.
+export const SHOT_SAVED_POLL_RETRIES = 30;
 export const SHOT_SAVED_POLL_DELAY_MS = 1000;
 export const SLOG_FETCH_RETRIES = 20;
 export const SLOG_FETCH_DELAY_MS = 1000;

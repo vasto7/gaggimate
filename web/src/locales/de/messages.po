@@ -861,6 +861,10 @@ msgstr "Umbenennen abbrechen"
 msgid "Cancel replay export"
 msgstr "Replay-Export abbrechen"
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Cancelled."
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Cannot delete the last schedule"
 msgstr "Der letzte Zeitplan kann nicht gelöscht werden"
@@ -3479,6 +3483,7 @@ msgstr "Keine Notizen hinzugefügt"
 msgid "No other machines found."
 msgstr "Keine anderen Maschinen gefunden."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "Kein anderes Profil zum Zurückwechseln gefunden."
@@ -4634,6 +4639,10 @@ msgstr "Replay wird aufgezeichnet..."
 msgid "Redo"
 msgstr ""
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Redo this point"
+msgstr ""
+
 #. placeholder {0}: pointIndexRef.current + 1
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
 msgid "Redoing point {0}."
@@ -5671,6 +5680,10 @@ msgstr "Heiztest starten"
 msgid "Start or end compare mode."
 msgstr "Vergleichsmodus starten oder beenden."
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Start over"
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Start pressure test"
 msgstr "Drucktest starten"
@@ -6271,6 +6284,10 @@ msgstr "Die Maschine verwendet diesen Wert nicht — er setzt nur die Begrenzung
 msgid "The machine has been in steam mode for 5 minutes."
 msgstr "Die Maschine ist seit 5 Minuten im Dampfmodus."
 
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "The machine is awake. Pair your Bluetooth scale now — the run starts on its own once the scale is connected."
 msgstr ""
@@ -6330,16 +6347,12 @@ msgstr ""
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "Die Pumpe läuft bei geschlossenem 3-Wege-Ventil, bis der Druck nicht weiter steigt. Dann stoppt die Pumpe und das Ventil öffnet sich, wodurch der Druck auf etwa 0 bar abfallen sollte."
 
-#: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "The run did not appear in shot history — was it cancelled?"
-msgstr ""
-
 #: src/utils/pumpFlowCalibration.js
 msgid "The scale disconnected during the measurement — reconnect it and redo this point."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo the point."
+msgid "The scale disconnected while the pump was running, so this run can't be used. Reconnect the scale and redo this point."
 msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
@@ -6978,6 +6991,10 @@ msgstr "Warte auf Controller-Konfiguration…"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Waiting for scale…"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/useCustomCalibration.js
+msgid "Waiting for the machine to finish saving the run..."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
