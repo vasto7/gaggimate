@@ -265,12 +265,12 @@ void Settings::setPumpCalT2(const float t2) { pumpCalT2.set(roundTo3dp(t2)); }
 
 void Settings::setPumpCalMaxPressure(const float pressure) { pumpCalMaxPressure.set(roundTo3dp(pressure)); }
 
-void Settings::setPumpCalMeasureGramsLow(const int grams) {
-    pumpCalMeasureGramsLow.set(grams < MIN_PUMP_CAL_MEASURE_GRAMS ? MIN_PUMP_CAL_MEASURE_GRAMS : grams);
+void Settings::setPumpCalMeasureGrams(const int grams) {
+    pumpCalMeasureGrams.set(grams < MIN_PUMP_CAL_MEASURE_GRAMS ? MIN_PUMP_CAL_MEASURE_GRAMS : grams);
 }
 
-void Settings::setPumpCalMeasureGramsHigh(const int grams) {
-    pumpCalMeasureGramsHigh.set(grams < MIN_PUMP_CAL_MEASURE_GRAMS ? MIN_PUMP_CAL_MEASURE_GRAMS : grams);
+void Settings::setPumpCalMeasureSeconds(const int seconds) {
+    pumpCalMeasureSeconds.set(seconds < MIN_PUMP_CAL_MEASURE_SECONDS ? MIN_PUMP_CAL_MEASURE_SECONDS : seconds);
 }
 
 void Settings::setWifiSsid(const String &wifiSsid) { this->wifiSsid.set(wifiSsid); }

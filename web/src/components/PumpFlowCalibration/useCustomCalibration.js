@@ -13,9 +13,10 @@ import {
   CUSTOM_MAX_PRESSURE_BAR,
   CUSTOM_MAX_TEMP_C,
   CUSTOM_MEASURE_CAP_MS,
-  CUSTOM_MEASURE_GRAMS_HIGH,
-  CUSTOM_MEASURE_GRAMS_LOW,
+  CUSTOM_MEASURE_GRAMS,
+  CUSTOM_MEASURE_WINDOW_MS,
   CUSTOM_MIN_GRAMS,
+  CUSTOM_MIN_SECONDS,
   CUSTOM_PRESSURE_TREND_TOL,
   CUSTOM_SAMPLE_INTERVAL_MS,
   CUSTOM_SCALE_DROP_GRACE_MS,
@@ -55,18 +56,19 @@ export const STEP = Object.freeze({
   ERROR: 'error',
 });
 
-// Per-point measurement window (grams): the low point runs fast so we take more water; the high
-// point runs slow, so less keeps it from dragging. Index 0 = low (first), 1 = high (second). The
-// values are a machine setting (pumpCalMeasureGramsLow/High), edited in Pump Parameters and loaded
-// here; a missing/invalid value falls back to the default. The firmware floors them at its own
-// minimum; we clamp here too so the UI never shows a sub-floor value.
-function defaultMeasureGrams(i) {
-  return i === 0 ? CUSTOM_MEASURE_GRAMS_LOW : CUSTOM_MEASURE_GRAMS_HIGH;
-}
-function clampMeasureGrams(v, i) {
+// Measurement caps (volume in grams, time in seconds) are machine settings (pumpCalMeasureGrams /
+// pumpCalMeasureSeconds), edited in Pump Parameters and loaded here; both apply to every point. A
+// missing/invalid value falls back to the default. The firmware floors them at its own minimum; we
+// clamp here too so the UI never acts on a sub-floor value.
+function clampMeasureGrams(v) {
   const n = Math.round(Number(v));
-  if (!Number.isFinite(n) || n <= 0) return defaultMeasureGrams(i);
+  if (!Number.isFinite(n) || n <= 0) return CUSTOM_MEASURE_GRAMS;
   return Math.max(CUSTOM_MIN_GRAMS, n);
+}
+function clampMeasureWindowMs(v) {
+  const secs = Math.round(Number(v));
+  if (!Number.isFinite(secs) || secs <= 0) return CUSTOM_MEASURE_WINDOW_MS;
+  return Math.max(CUSTOM_MIN_SECONDS, secs) * 1000;
 }
 
 function makeGeoModel(currentCoeffs) {
@@ -105,10 +107,8 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
   const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
   const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
-  const [measureGrams, setMeasureGramsState] = useState([
-    defaultMeasureGrams(0),
-    defaultMeasureGrams(1),
-  ]); // [low, high] measurement volumes, loaded from settings
+  const [measureGrams, setMeasureGramsState] = useState([CUSTOM_MEASURE_GRAMS, CUSTOM_MEASURE_GRAMS]); // volume cap, same for every point, loaded from settings
+  const [measureWindowMs, setMeasureWindowMsState] = useState(CUSTOM_MEASURE_WINDOW_MS); // time cap (ms), loaded from settings
   const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
   const [grams, setGrams] = useState(0); // live progress while pumping
   const [measuring, setMeasuring] = useState(false); // true once Measure is pressed (window collecting)
@@ -134,6 +134,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const storedRef = useRef(null);
   const maxPressureRef = useRef(CUSTOM_MAX_PRESSURE_BAR);
   const measureGramsRef = useRef(measureGrams);
+  const measureWindowMsRef = useRef(measureWindowMs);
   const reviewPointRef = useRef(null);
   const startWeightRef = useRef(0);
   const monitorRef = useRef(null); // live-grams poll while pumping
@@ -321,9 +322,13 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         setMaxPressure(mp);
         maxPressureRef.current = mp;
       }
-      const mg = [clampMeasureGrams(s.pumpCalMeasureGramsLow, 0), clampMeasureGrams(s.pumpCalMeasureGramsHigh, 1)];
+      const vol = clampMeasureGrams(s.pumpCalMeasureGrams);
+      const mg = [vol, vol];
       setMeasureGramsState(mg);
       measureGramsRef.current = mg;
+      const win = clampMeasureWindowMs(s.pumpCalMeasureSeconds);
+      setMeasureWindowMsState(win);
+      measureWindowMsRef.current = win;
       return snap;
     } catch {
       return storedRef.current;
@@ -411,6 +416,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         const i = pointsRef.current.length;
         const r = analyzeCustomWindow(shot.samples, {
           targetGrams: measureGramsRef.current[i],
+          windowMs: measureWindowMsRef.current,
           geoModel,
           minGrams: CUSTOM_MIN_GRAMS,
           splitHalfTol: CUSTOM_SPLIT_HALF_TOL,
@@ -658,6 +664,11 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         return;
       }
       pushLog(t`Waiting for your Bluetooth scale to connect...`);
+      // Show the point actually being measured while we wait for the scale (e.g. keep P1 / measure P2
+      // wakes to P2's temperature) instead of the point-1 default, which proceed() would only correct
+      // once the scale connects.
+      setPointIndex(firstMeasured);
+      pointIndexRef.current = firstMeasured;
       setStep(STEP.WAIT_SCALE);
       scaleWatchRef.current = setInterval(() => {
         if (machine.value?.status?.bluetoothConnected) {
@@ -733,15 +744,22 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     }
     const target = measureGramsRef.current[pointIndexRef.current];
     const label = pointIndexRef.current === 0 ? t`low point` : t`high point`;
-    pushLog(t`Measuring the ${label}: collecting ${target} g...`);
+    const windowMs = measureWindowMsRef.current;
+    const secs = Math.round(windowMs / 1000);
+    pushLog(t`Measuring the ${label}: stops at ${target} g or ${secs} s, whichever comes first...`);
     startWeightRef.current = machine.value?.status?.currentWeight || 0;
+    const measureStartMs = Date.now();
     setGrams(0);
     scaleDropCountRef.current = 0;
     monitorRef.current = setInterval(() => {
       if (scaleDropTripped()) return;
       const got = (machine.value?.status?.currentWeight || 0) - startWeightRef.current;
       setGrams(got > 0 ? got : 0);
-      if (got >= target) stopRef.current?.();
+      // Stop at the gram cap, or at the time cap once at least the confidence floor is collected. The
+      // time cap bounds the high point's temperature droop; the floor keeps a very slow point from
+      // stopping with too little water to read (CUSTOM_MEASURE_CAP_MS is the hard backstop).
+      const timedOut = Date.now() - measureStartMs >= windowMs && got >= CUSTOM_MIN_GRAMS;
+      if (got >= target || timedOut) stopRef.current?.();
     }, CUSTOM_SAMPLE_INTERVAL_MS);
     capTimerRef.current = setTimeout(() => stopRef.current?.(), CUSTOM_MEASURE_CAP_MS);
   }, [pushLog, scaleDropTripped]);

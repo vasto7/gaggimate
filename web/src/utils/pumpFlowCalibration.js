@@ -112,7 +112,7 @@ export function parseCoeffs(raw) {
 // dropout, no weight, un-fittable window); returns `steady`/`lowSample` flags for soft ones.
 export function analyzeCustomWindow(
   samples,
-  { targetGrams, geoModel, minGrams = 40, splitHalfTol = 0.06, pressureTrendTol = 0.04 } = {},
+  { targetGrams, windowMs, geoModel, minGrams = 40, splitHalfTol = 0.06, pressureTrendTol = 0.04 } = {},
 ) {
   if (!Array.isArray(samples) || samples.length < 2) {
     throw new Error(t`The shot log has too few samples to measure.`);
@@ -125,8 +125,16 @@ export function analyzeCustomWindow(
   if (pumping.length < 2) throw new Error(t`The pump run was too short to measure.`);
 
   const endWeight = pumping[pumping.length - 1].v;
-  let startIdx = pumping.findIndex(s => s.v >= endWeight - targetGrams);
-  if (startIdx < 0) startIdx = 0; // collected less than targetGrams — use the whole run
+  const endT = pumping[pumping.length - 1].t;
+  // The live run auto-stops at the gram cap or the time cap, whichever came first, so the window is
+  // whichever bound is tighter measured back from the stop. Taking the later of the two start points
+  // recovers exactly the Measure-press-to-stop span and excludes the pre-Measure settling pour. With
+  // no windowMs this reduces to the old grams-only behavior.
+  let gramsStart = pumping.findIndex(s => s.v >= endWeight - targetGrams);
+  if (gramsStart < 0) gramsStart = 0; // collected less than targetGrams — use the whole run
+  let timeStart = windowMs ? pumping.findIndex(s => s.t >= endT - windowMs) : 0;
+  if (timeStart < 0) timeStart = 0;
+  const startIdx = Math.max(gramsStart, timeStart);
   const win = pumping.slice(startIdx);
   if (win.length < 2) throw new Error(t`Measurement window too short — let more water through before stopping.`);
 

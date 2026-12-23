@@ -31,15 +31,18 @@ export const NET_RETRY_DELAY_MS = 1000;
 // "Custom pressures" mode (Mode 2): the user captures two points by hand while
 // the pump runs under pressure control at a safe ceiling.
 export const CUSTOM_PRECAPTURE_MS = 45 * 1000; // live-grams poll also auto-stops after this if no flow
-// Per-point measurement window (grams collected from the Measure press to the auto-stop, and the
-// window the fit reads: the last N g before the pump stops). The low point runs at high flow so we
-// take more water; the high point runs at low flow, so 50 g keeps the run from dragging on. Both sit
-// above CUSTOM_MIN_GRAMS so neither is flagged low-confidence.
-// Defaults for the per-point measurement volume. The user may override these in Pump settings
-// (clamped at CUSTOM_MIN_GRAMS); these are the values used when nothing is stored.
-export const CUSTOM_MEASURE_GRAMS_LOW = 65; // point 1 (low pressure / high flow)
-export const CUSTOM_MEASURE_GRAMS_HIGH = 50; // point 2 (high pressure / low flow)
-export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // safety after Measure: stop and capture whatever's collected
+// Measurement window — the pump auto-stops at the volume cap OR the time cap, whichever comes first,
+// and the fit reads that same span (from the Measure press to the stop). Both caps apply to every
+// point; the point's own flow decides which one binds. The volume cap stops a fast (low-pressure)
+// point — it reaches 65 g in ~13 s. The time cap governs a slow (high-pressure) point, where a fixed
+// volume target would drag the run out to ~28 s while the thermoblock cools ~0.25 C/s, measuring that
+// point several degrees cooler than a fast one. Capping the time holds every point to a similar
+// temperature span regardless of flow, which is what the fit needs. Both are machine settings the
+// user can override in Pump settings; these are the defaults used when nothing is stored.
+export const CUSTOM_MEASURE_GRAMS = 65; // default measurement volume cap (g), applied to every point
+export const CUSTOM_MEASURE_WINDOW_MS = 20 * 1000; // default measurement time cap after Measure (ms)
+export const CUSTOM_MIN_SECONDS = 8; // floor for the settable time cap (mirrors firmware MIN_PUMP_CAL_MEASURE_SECONDS)
+export const CUSTOM_MEASURE_CAP_MS = 90 * 1000; // hard safety after Measure: stop and capture whatever's collected
 export const CUSTOM_SETTLE_CAP_MS = 45 * 1000; // safety before Measure: stop if it runs unattended. Kept at/under the firmware run cap's ~45 s pre-capture budget (the old 180 s was unreachable — the 125 s firmware cap always fired first — and only lengthened a lost-connection pour).
 export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit itself reads the 250 ms log)
 // If the scale stays disconnected this long while the pump is running, stop the run and fail: the
@@ -47,7 +50,7 @@ export const CUSTOM_SAMPLE_INTERVAL_MS = 250; // live progress poll (the fit its
 // pour here (instead of waiting for the settle/measure cap) saves the water that would otherwise pour
 // with no usable reading. The short grace rides out a single-frame BLE blip before aborting.
 export const CUSTOM_SCALE_DROP_GRACE_MS = 1500;
-export const CUSTOM_MIN_GRAMS = 40; // below this the captured window is flagged low-confidence; also the settable-volume floor
+export const CUSTOM_MIN_GRAMS = 20; // the time cap won't stop the pump below this, and a captured window under it is flagged low-confidence (also the settable-volume floor). 20 g pins the least-squares flow to ~0.5% on the logged high points, so it, not 40, is the real confidence floor; 40 would flag every time-capped high point.
 // Flow steadiness is the real gate: the first/second-half flow (least-squares slope of each half)
 // must agree within this fraction. 6% clears the scale-quantization floor (a clean capture reads
 // ~3% from 0.1 g steps) while catching a real drift like a mid-window temperature crash (~8%).

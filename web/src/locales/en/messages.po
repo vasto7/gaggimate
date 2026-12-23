@@ -157,12 +157,12 @@ msgid "<0>Brewing:</0> recipes with GbS turned on report each grind here; pressi
 msgstr "<0>Brewing:</0> recipes with GbS turned on report each grind here; pressing the rotary knob afterwards starts the shot."
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same (about {CUSTOM_MEASURE_GRAMS_HIGH} g)."
-msgstr "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same (about {CUSTOM_MEASURE_GRAMS_HIGH} g)."
+msgid "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same. Here it stops after about 20 seconds to keep the water from cooling while it reads, so it captures less."
+msgstr "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same. Here it stops after about 20 seconds to keep the water from cooling while it reads, so it captures less."
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, set the pressure, press Measure, and it auto-captures (about {CUSTOM_MEASURE_GRAMS_LOW} g)."
-msgstr "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, set the pressure, press Measure, and it auto-captures (about {CUSTOM_MEASURE_GRAMS_LOW} g)."
+msgid "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, set the pressure, press Measure, and it auto-captures (about {CUSTOM_MEASURE_GRAMS} g)."
+msgstr "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, set the pressure, press Measure, and it auto-captures (about {CUSTOM_MEASURE_GRAMS} g)."
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "<0>Pairing:</0> GaggiMate shows up to the grinder as a Xenia machine. Under Settings → Connectivity → Machine To Machine, turn on Enable Xenia, then type the address above into Configuration. Automatic discovery does not see GaggiMate."
@@ -853,6 +853,10 @@ msgstr "Cancel"
 msgid "Cancel deletion"
 msgstr "Cancel deletion"
 
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Cancel Discard"
+msgstr "Cancel Discard"
+
 #: src/app/MachineSetup.jsx
 msgid "Cancel renaming"
 msgstr "Cancel renaming"
@@ -1099,6 +1103,10 @@ msgstr "Confirm deletion of {label} profile"
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "Confirm deletion of shot"
 msgstr "Confirm deletion of shot"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Confirm Discard"
+msgstr "Confirm Discard"
 
 #: src/app/MachineSetup.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
@@ -1625,8 +1633,8 @@ msgid "Discard"
 msgstr "Discard"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Discard the point you've captured and start over?"
-msgstr "Discard the point you've captured and start over?"
+msgid "Discard your progress and start over?"
+msgstr "Discard your progress and start over?"
 
 #: src/app/MachineSwitcher.jsx
 msgid "Disconnect"
@@ -2626,6 +2634,10 @@ msgid "Hostname"
 msgstr "Hostname"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit keeps the water hotter but collects less; a longer one collects more but lets the temperature drift. The pump also stops at the volume above, whichever comes first."
+msgstr "How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit keeps the water hotter but collects less; a longer one collects more but lets the temperature drift. The pump also stops at the volume above, whichever comes first."
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "How many ml/s to pump into the boiler during steaming"
 msgstr "How many ml/s to pump into the boiler during steaming"
 
@@ -2792,10 +2804,6 @@ msgstr "iOS only lets GaggiMate stay connected to your machines while the app is
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Keep current"
 msgstr "Keep current"
-
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Keep going"
-msgstr "Keep going"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
 msgid "Keep measured"
@@ -3203,12 +3211,12 @@ msgid "Measurement Temp"
 msgstr "Measurement Temp"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Measurement volume (high point)"
-msgstr "Measurement volume (high point)"
+msgid "Measurement time limit"
+msgstr "Measurement time limit"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Measurement volume (low point)"
-msgstr "Measurement volume (low point)"
+msgid "Measurement volume"
+msgstr "Measurement volume"
 
 #: src/utils/pumpFlowCalibration.js
 msgid "Measurement window too short — let more water through before stopping."
@@ -3219,8 +3227,8 @@ msgid "Measuring — hold the pressure steady until it captures."
 msgstr "Measuring — hold the pressure steady until it captures."
 
 #: src/components/PumpFlowCalibration/useCustomCalibration.js
-msgid "Measuring the {label}: collecting {target} g..."
-msgstr "Measuring the {label}: collecting {target} g..."
+msgid "Measuring the {label}: stops at {target} g or {secs} s, whichever comes first..."
+msgstr "Measuring the {label}: stops at {target} g or {secs} s, whichever comes first..."
 
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "MediaRecorder is not supported in this browser."
@@ -7059,12 +7067,8 @@ msgid "Water Button Behavior"
 msgstr "Water Button Behavior"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Water collected at the high point before the pump stops (default 50, minimum 40)."
-msgstr "Water collected at the high point before the pump stops (default 50, minimum 40)."
-
-#: src/pages/Settings/tabs/MachineTab.jsx
-msgid "Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
-msgstr "Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty."
+msgid "Water collected before the pump stops, at any measurement point (default 65). Raise it to lower measurement uncertainty. The pump also stops at the time limit below, whichever comes first. The measurement needs at least 20 g to be reliable; below that it is flagged."
+msgstr "Water collected before the pump stops, at any measurement point (default 65). Raise it to lower measurement uncertainty. The pump also stops at the time limit below, whichever comes first. The measurement needs at least 20 g to be reliable; below that it is flagged."
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Water drawn"

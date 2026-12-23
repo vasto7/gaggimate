@@ -788,43 +788,43 @@ export function MachineTab({ formData, onChange, setField, profiles = [], pumpMo
                 )}
                 {pressureAvailable.value && (
                   <InputGroupField
-                    label={t`Measurement volume (low point)`}
-                    htmlFor='pumpCalMeasureGramsLow'
+                    label={t`Measurement volume`}
+                    htmlFor='pumpCalMeasureGrams'
                     unit='g'
-                    helpText={t`Water collected at the low point before the pump stops (default 65, minimum 40). Lower it to reduce temperature drift during the measurement; raise it to lower measurement uncertainty.`}
+                    helpText={t`Water collected before the pump stops, at any measurement point (default 65). Raise it to lower measurement uncertainty. The pump also stops at the time limit below, whichever comes first. The measurement needs at least 20 g to be reliable; below that it is flagged.`}
                     noMargin
                   >
                     <input
-                      id='pumpCalMeasureGramsLow'
-                      name='pumpCalMeasureGramsLow'
+                      id='pumpCalMeasureGrams'
+                      name='pumpCalMeasureGrams'
                       type='number'
                       step='5'
-                      min='40'
+                      min='20'
                       className='grow'
                       placeholder='65'
-                      value={formData.pumpCalMeasureGramsLow}
-                      onChange={onChange('pumpCalMeasureGramsLow')}
+                      value={formData.pumpCalMeasureGrams}
+                      onChange={onChange('pumpCalMeasureGrams')}
                     />
                   </InputGroupField>
                 )}
                 {pressureAvailable.value && (
                   <InputGroupField
-                    label={t`Measurement volume (high point)`}
-                    htmlFor='pumpCalMeasureGramsHigh'
-                    unit='g'
-                    helpText={t`Water collected at the high point before the pump stops (default 50, minimum 40).`}
+                    label={t`Measurement time limit`}
+                    htmlFor='pumpCalMeasureSeconds'
+                    unit='s'
+                    helpText={t`How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit keeps the water hotter but collects less; a longer one collects more but lets the temperature drift. The pump also stops at the volume above, whichever comes first.`}
                     noMargin
                   >
                     <input
-                      id='pumpCalMeasureGramsHigh'
-                      name='pumpCalMeasureGramsHigh'
+                      id='pumpCalMeasureSeconds'
+                      name='pumpCalMeasureSeconds'
                       type='number'
-                      step='5'
-                      min='40'
+                      step='1'
+                      min='8'
                       className='grow'
-                      placeholder='50'
-                      value={formData.pumpCalMeasureGramsHigh}
-                      onChange={onChange('pumpCalMeasureGramsHigh')}
+                      placeholder='20'
+                      value={formData.pumpCalMeasureSeconds}
+                      onChange={onChange('pumpCalMeasureSeconds')}
                     />
                   </InputGroupField>
                 )}

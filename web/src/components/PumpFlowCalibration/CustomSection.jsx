@@ -10,8 +10,7 @@ import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
 import {
   CUSTOM_MAX_TEMP_C,
-  CUSTOM_MEASURE_GRAMS_HIGH,
-  CUSTOM_MEASURE_GRAMS_LOW,
+  CUSTOM_MEASURE_GRAMS,
   CUSTOM_TEMP_TOLERANCE_C,
   CUSTOM_WAND_HOT_WARN_C,
 } from './constants.js';
@@ -136,13 +135,14 @@ function Explanation() {
         <Trans>
           <strong>Low point</strong> — with an empty group head (empty or naked portafilter), Start
           pump, set the pressure, press Measure, and it auto-captures (about{' '}
-          {CUSTOM_MEASURE_GRAMS_LOW} g).
+          {CUSTOM_MEASURE_GRAMS} g).
         </Trans>
       </p>
       <p>
         <Trans>
           <strong>High point</strong> — raise the pressure with a restriction (a pressurized basket,
-          or throttle the steam wand), then do the same (about {CUSTOM_MEASURE_GRAMS_HIGH} g).
+          or throttle the steam wand), then do the same. Here it stops after about 20 seconds to keep
+          the water from cooling while it reads, so it captures less.
         </Trans>
       </p>
       <p>
@@ -500,19 +500,19 @@ export default function CustomSection({ custom, currentCoeffs }) {
       {confirmingCancel ? (
         <div className='border-warning/40 bg-warning/10 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3'>
           <span className='text-sm'>
-            <Trans>Discard the point you've captured and start over?</Trans>
+            <Trans>Discard your progress and start over?</Trans>
           </span>
           <div className='flex gap-3'>
-            <SecondaryButton onClick={() => setConfirmingCancel(false)}>
-              <Trans>Keep going</Trans>
-            </SecondaryButton>
-            <PrimaryButton
+            <SecondaryButton
               onClick={() => {
                 setConfirmingCancel(false);
                 custom.cancel();
               }}
             >
-              <Trans>Discard</Trans>
+              <Trans>Confirm Discard</Trans>
+            </SecondaryButton>
+            <PrimaryButton onClick={() => setConfirmingCancel(false)}>
+              <Trans>Cancel Discard</Trans>
             </PrimaryButton>
           </div>
         </div>
