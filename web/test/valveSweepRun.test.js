@@ -189,7 +189,7 @@ function makeMachine({
 }
 
 test('a whole sweep: dry steps are skipped, the curve is measured, the pin ends it', async () => {
-  const { m, deps } = makeMachine();
+  const { deps } = makeMachine();
   const { steps, endedBecause } = await runValveSweep(deps, CONFIG);
 
   assert.equal(endedBecause, SWEEP_END.PINNED);
