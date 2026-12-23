@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
-// Executes the two Pump-Flow-Calibration hooks through a real (server) render, so an init-time throw
-// in either — e.g. a useCallback whose dependency array reads a const declared later (temporal dead
+// Executes the calibration hooks through a real (server) render, so an init-time throw
+// in any of them — e.g. a useCallback whose dependency array reads a const declared later (temporal dead
 // zone) — fails here instead of silently compiling and then blanking the Calibration page on-device.
 // The off-machine suite (lint, build, unit tests) cannot catch that: nothing else runs the hook body.
 //
@@ -28,6 +28,7 @@ const { h } = await import('preact');
 const { default: renderToString } = await import('preact-render-to-string');
 const { useCustomCalibration } = await import('../src/components/PumpFlowCalibration/useCustomCalibration.js');
 const { usePumpFlowCalibration } = await import('../src/components/PumpFlowCalibration/usePumpFlowCalibration.js');
+const { useValveSweepCalibration } = await import('../src/components/ValveSweepCalibration/useValveSweepCalibration.js');
 
 const coeffs = { F1: 0.6, F9: 0.5 };
 
@@ -46,6 +47,22 @@ test('usePumpFlowCalibration initializes without throwing on render', () => {
   function Probe() {
     const guided = usePumpFlowCalibration({ currentCoeffs: coeffs, onApplied() {} });
     assert.equal(typeof guided.start, 'function');
+    return h('div', null, 'ok');
+  }
+  assert.doesNotThrow(() => renderToString(h(Probe)));
+});
+
+test('useValveSweepCalibration initializes without throwing on render', () => {
+  function Probe() {
+    const sweep = useValveSweepCalibration({ currentCoeffs: coeffs, onApplied() {} });
+    // The recovery surface specifically: these are the callbacks whose definition order caused the
+    // crash in the custom hook, and they are the ones a failed step depends on.
+    assert.equal(typeof sweep.redoFromFailedStep, 'function');
+    assert.equal(typeof sweep.finishWithMeasured, 'function');
+    assert.equal(typeof sweep.finishCalculation, 'function');
+    assert.equal(typeof sweep.cancel, 'function');
+    assert.equal(sweep.errorRedoable, false);
+    assert.deepEqual(sweep.steps, []);
     return h('div', null, 'ok');
   }
   assert.doesNotThrow(() => renderToString(h(Probe)));
