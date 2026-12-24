@@ -119,7 +119,16 @@ export function customCalProfile(tempC, pressureBar) {
         // "Measure" was misleading in the shot log.
         name: 'Running',
         phase: 'brew',
-        valve: 0,
+        // Group valve OPEN (1), unlike the guided wand-based profile. This manual
+        // cal brews through the group with a restriction the user fits, so the
+        // valve-gated thermal feedforward (Heater.cpp loopPid) must be active to
+        // hold brew temperature under flow. valve: 0 (inherited from the Gaggia
+        // wand-cal assumption) silently disabled the feedforward and let the
+        // boiler droop. Holding temperature also keeps water density steady, so
+        // the scale's mass flow maps cleanly to the volumetric (ml/s) pump model
+        // at the same density the real shots run at — there is no density
+        // correction in firmware, so cal temperature must match shot temperature.
+        valve: 1,
         // Firmware-enforced run cap: 45 s pre-capture + 75 s measurement + a
         // little margin. Every normal stop comes from a browser timer; this
         // bounds the pump if the browser/Wi-Fi drops mid-run, so it can't run to
