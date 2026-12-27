@@ -34,7 +34,8 @@ function makeRun({ pourG, pourS, measG, measS, cp = 12, ct = 90 }) {
   const dt = 250;
   const samples = [];
   let t = 0;
-  const push = v => samples.push({ t, v, cp, fl: 0, ct, systemInfo: { activeScaleConnected: true } });
+  const push = v =>
+    samples.push({ t, v, cp, fl: 0, ct, systemInfo: { activeScaleConnected: true } });
   const pourN = Math.round((pourS * 1000) / dt);
   for (let i = 0; i < pourN; i++, t += dt) push((pourG * i) / pourN);
   const measN = Math.round((measS * 1000) / dt);

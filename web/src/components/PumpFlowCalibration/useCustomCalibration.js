@@ -7,7 +7,11 @@ import {
   parseCoeffs,
 } from '../../utils/pumpFlowCalibration.js';
 import { fetchAndParseShot, fetchShotIndex, getSettings, postSettings } from './api.js';
-import { customCalProfile, CUSTOM_CALIBRATION_PROFILE_ID, CALIBRATION_PROFILE_ID } from './profile.js';
+import {
+  customCalProfile,
+  CUSTOM_CALIBRATION_PROFILE_ID,
+  CALIBRATION_PROFILE_ID,
+} from './profile.js';
 import {
   CUSTOM_DEFAULT_TEMP_C,
   CUSTOM_MAX_PRESSURE_BAR,
@@ -32,7 +36,10 @@ import {
 } from './constants.js';
 
 // Consecutive live-poll ticks the scale must read disconnected before a running point is aborted.
-const SCALE_DROP_POLLS = Math.max(1, Math.round(CUSTOM_SCALE_DROP_GRACE_MS / CUSTOM_SAMPLE_INTERVAL_MS));
+const SCALE_DROP_POLLS = Math.max(
+  1,
+  Math.round(CUSTOM_SCALE_DROP_GRACE_MS / CUSTOM_SAMPLE_INTERVAL_MS),
+);
 
 // Interactive "Custom pressures" calibration (Mode 2). The profile runs under pressure control at a
 // (settable) ceiling: the restriction the user fits keeps the pump saturated at 100% duty below it,
@@ -107,7 +114,10 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
   const [pointModes, setPointModes] = useState(['measure', 'measure']); // per point: 'measure' | 'keep'
   const [stored, setStored] = useState(null); // { p1,f1,p2,f2,t1,t2 } from /api/settings
   const [maxPressure, setMaxPressure] = useState(CUSTOM_MAX_PRESSURE_BAR);
-  const [measureGrams, setMeasureGramsState] = useState([CUSTOM_MEASURE_GRAMS, CUSTOM_MEASURE_GRAMS]); // volume cap, same for every point, loaded from settings
+  const [measureGrams, setMeasureGramsState] = useState([
+    CUSTOM_MEASURE_GRAMS,
+    CUSTOM_MEASURE_GRAMS,
+  ]); // volume cap, same for every point, loaded from settings
   const [measureWindowMs, setMeasureWindowMsState] = useState(CUSTOM_MEASURE_WINDOW_MS); // time cap (ms), loaded from settings
   const [points, setPoints] = useState([]); // resolved points in order [{ pressure, flow, temperature, ... }]
   const [grams, setGrams] = useState(0); // live progress while pumping
@@ -339,35 +349,40 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     loadStored();
   }, [loadStored]);
 
-  const waitForSavedShot = useCallback(async preIds => {
-    for (let attempt = 1; attempt <= SHOT_SAVED_POLL_RETRIES; attempt++) {
-      if (cancelledRef.current) throw new Error(t`Cancelled.`);
-      if (savedShotIdRef.current !== null) return savedShotIdRef.current;
-      const index = await fetchShotIndex();
-      // Scope to THIS cal mode's own runs: with a second client on the machine, "newest shot not
-      // seen" could otherwise pick another client's shot. (The fast-path above comes from the
-      // broadcast shot-saved event, which isn't profile-scoped; captureFromLog verifies it after
-      // fetching and re-polls here if it wasn't a cal shot.)
-      const fresh = index
-        .filter(e => !preIds.has(e.id) && e.profileId === CUSTOM_CALIBRATION_PROFILE_ID)
-        .sort((a, b) => b.timestamp - a.timestamp);
-      if (fresh.length) return fresh[0].id;
-      // After a client drop the machine keeps pumping to its own cap and only saves the run when
-      // that ends, so the shot can appear several seconds late. Only say so once we're past the
-      // normal save delay (~3 s of extended recording), so a healthy run doesn't flash this.
-      if (attempt === 5) pushLog(t`Waiting for the machine to finish saving the run...`);
-      if (attempt === SHOT_SAVED_POLL_RETRIES) break;
-      await new Promise(resolve => {
-        const timer = setTimeout(resolve, SHOT_SAVED_POLL_DELAY_MS);
-        savedWakeRef.current = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-      });
-      savedWakeRef.current = null;
-    }
-    throw new Error(t`The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation.`);
-  }, [pushLog]);
+  const waitForSavedShot = useCallback(
+    async preIds => {
+      for (let attempt = 1; attempt <= SHOT_SAVED_POLL_RETRIES; attempt++) {
+        if (cancelledRef.current) throw new Error(t`Cancelled.`);
+        if (savedShotIdRef.current !== null) return savedShotIdRef.current;
+        const index = await fetchShotIndex();
+        // Scope to THIS cal mode's own runs: with a second client on the machine, "newest shot not
+        // seen" could otherwise pick another client's shot. (The fast-path above comes from the
+        // broadcast shot-saved event, which isn't profile-scoped; captureFromLog verifies it after
+        // fetching and re-polls here if it wasn't a cal shot.)
+        const fresh = index
+          .filter(e => !preIds.has(e.id) && e.profileId === CUSTOM_CALIBRATION_PROFILE_ID)
+          .sort((a, b) => b.timestamp - a.timestamp);
+        if (fresh.length) return fresh[0].id;
+        // After a client drop the machine keeps pumping to its own cap and only saves the run when
+        // that ends, so the shot can appear several seconds late. Only say so once we're past the
+        // normal save delay (~3 s of extended recording), so a healthy run doesn't flash this.
+        if (attempt === 5) pushLog(t`Waiting for the machine to finish saving the run...`);
+        if (attempt === SHOT_SAVED_POLL_RETRIES) break;
+        await new Promise(resolve => {
+          const timer = setTimeout(resolve, SHOT_SAVED_POLL_DELAY_MS);
+          savedWakeRef.current = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        savedWakeRef.current = null;
+      }
+      throw new Error(
+        t`The machine hasn't saved the run yet — wait a few seconds and tap Finish Calculation.`,
+      );
+    },
+    [pushLog],
+  );
 
   // Fetch the just-finished run's log, fit the window, and hold the point for Review (not pushed yet).
   // Two phases with different recoverability:
@@ -390,7 +405,9 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
         // profile-filtered poll in waitForSavedShot will then find the right one).
         if (shot.profileId && shot.profileId !== CUSTOM_CALIBRATION_PROFILE_ID) {
           savedShotIdRef.current = null;
-          throw new Error(t`That run wasn't the calibration shot — tap Finish Calculation to retry.`);
+          throw new Error(
+            t`That run wasn't the calibration shot — tap Finish Calculation to retry.`,
+          );
         }
       } catch (e) {
         if (cancelledRef.current) return; // user cancelled the wait; cancel() owns the UI from here
@@ -901,7 +918,6 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     });
   }, []);
 
-
   const setPointMode = useCallback((i, mode) => {
     setPointModes(prev => {
       const next = [...prev];
@@ -968,6 +984,7 @@ export function useCustomCalibration({ currentCoeffs, onApplied }) {
     canBegin,
     beginBlockReason,
     measureTarget: measureGrams[pointIndex],
+    measureWindowMs,
     reviewCanKeepCurrent: reviewPoint ? Boolean(storedPointFor(stored, reviewPoint.i)) : false,
     setPointTemp,
     setPointMode,

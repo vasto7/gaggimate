@@ -11,23 +11,30 @@ import test from 'node:test';
 // as api-service-reconnect.test.js. We render only the hooks, not the full daisyUI/Trans tree, to keep
 // the stub surface small — the defect class this guards against lives in the hooks.
 const stubs = {
-  '@lingui/core/macro': 'export const t = (s, ...v) => (Array.isArray(s) && s.raw ? s.reduce((a, p, i) => a + p + (i < v.length ? v[i] : ""), "") : s);',
-  '/utils/warnings.js': 'export const parseWarningStates = () => ({}); export const activeWarnings = () => [];',
+  '@lingui/core/macro':
+    'export const t = (s, ...v) => (Array.isArray(s) && s.raw ? s.reduce((a, p, i) => a + p + (i < v.length ? v[i] : ""), "") : s);',
+  '/utils/warnings.js':
+    'export const parseWarningStates = () => ({}); export const activeWarnings = () => [];',
   '/app/platform.js': "export const isApp = false; export const nativePlatform = () => 'web';",
   '/app/machines.js': 'export const machineSocketUrl = () => null;',
 };
 registerHooks({
   resolve(specifier, context, next) {
     const key = Object.keys(stubs).find(s => specifier === s || specifier.endsWith(s));
-    if (key) return { url: `data:text/javascript,${encodeURIComponent(stubs[key])}`, shortCircuit: true };
+    if (key)
+      return { url: `data:text/javascript,${encodeURIComponent(stubs[key])}`, shortCircuit: true };
     return next(specifier, context);
   },
 });
 
 const { h } = await import('preact');
 const { default: renderToString } = await import('preact-render-to-string');
-const { useCustomCalibration } = await import('../src/components/PumpFlowCalibration/useCustomCalibration.js');
-const { usePumpFlowCalibration } = await import('../src/components/PumpFlowCalibration/usePumpFlowCalibration.js');
+const { useCustomCalibration } = await import(
+  '../src/components/PumpFlowCalibration/useCustomCalibration.js'
+);
+const { usePumpFlowCalibration } = await import(
+  '../src/components/PumpFlowCalibration/usePumpFlowCalibration.js'
+);
 
 const coeffs = { F1: 0.6, F9: 0.5 };
 

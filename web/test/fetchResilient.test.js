@@ -43,7 +43,11 @@ test('passes a non-ok HTTP response straight through, no retry', async () => {
     calls += 1;
     return { ok: false, status: 404 };
   };
-  const r = await fetchResilient('/api/history/000321.slog', {}, { fetchImpl: notFound, delayMs: 1 });
+  const r = await fetchResilient(
+    '/api/history/000321.slog',
+    {},
+    { fetchImpl: notFound, delayMs: 1 },
+  );
   assert.equal(calls, 1); // an HTTP status is the caller's business, not a network retry
   assert.equal(r.status, 404);
 });

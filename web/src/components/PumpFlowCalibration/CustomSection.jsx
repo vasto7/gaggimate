@@ -10,7 +10,7 @@ import LogPanel from './LogPanel.jsx';
 import { STEP } from './useCustomCalibration.js';
 import {
   CUSTOM_MAX_TEMP_C,
-  CUSTOM_MEASURE_GRAMS,
+  CUSTOM_MIN_GRAMS,
   CUSTOM_TEMP_TOLERANCE_C,
   CUSTOM_WAND_HOT_WARN_C,
 } from './constants.js';
@@ -76,7 +76,8 @@ function ReadinessStrip({ targetTemp }) {
   // Above the target (the machine can only heat, so it sits where it warmed to) the measurement runs
   // hot and drifts as it cools; near the wand-flash point it is also a safety concern. The readiness
   // check was one-sided (hot enough) and showed a green check at any over-temperature — flag it.
-  const tooHot = hasCur && (cur > targetTemp + CUSTOM_TEMP_TOLERANCE_C || cur >= CUSTOM_WAND_HOT_WARN_C);
+  const tooHot =
+    hasCur && (cur > targetTemp + CUSTOM_TEMP_TOLERANCE_C || cur >= CUSTOM_WAND_HOT_WARN_C);
   const atTemp = hasCur && !tooHot && cur >= targetTemp - CUSTOM_TEMP_TOLERANCE_C;
   return (
     <div className='bg-base-200 mb-3 space-y-1 rounded-md p-3 text-sm'>
@@ -87,14 +88,16 @@ function ReadinessStrip({ targetTemp }) {
         <ReadyRow warn>
           {cur >= CUSTOM_WAND_HOT_WARN_C ? (
             <Trans>
-              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target and near the steam-flash
-              point. Run some water to cool it toward {targetTemp} °C (and below {CUSTOM_MAX_TEMP_C} °C
-              on the wand) before measuring, or the reading will drift as it cools.
+              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target and near the
+              steam-flash point. Run some water to cool it toward {targetTemp} °C (and below{' '}
+              {CUSTOM_MAX_TEMP_C} °C on the wand) before measuring, or the reading will drift as it
+              cools.
             </Trans>
           ) : (
             <Trans>
-              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target. Run some water to cool
-              it toward {targetTemp} °C before measuring, or the reading will drift as it cools.
+              Temperature — {fmt(cur, 0)} °C, above the {targetTemp} °C target. Run some water to
+              cool it toward {targetTemp} °C before measuring, or the reading will drift as it
+              cools.
             </Trans>
           )}
         </ReadyRow>
@@ -115,16 +118,9 @@ function ReadinessStrip({ targetTemp }) {
   );
 }
 
-function Explanation() {
+function SetupNotes() {
   return (
     <div className='text-base-content/70 mb-3 space-y-2 text-sm'>
-      <p>
-        <Trans>
-          Custom pressures calibrates at two pressures you pick, instead of 1 and 9 bar. The pump
-          runs under pressure control at a ceiling (15 bar default), and the restriction you fit
-          sets where it sits below that.
-        </Trans>
-      </p>
       <p>
         <Trans>
           Connect your Bluetooth scale and place it with a cup under the outlet before you start,
@@ -133,16 +129,42 @@ function Explanation() {
       </p>
       <p>
         <Trans>
-          <strong>Low point</strong> — with an empty group head (empty or naked portafilter), Start
-          pump, set the pressure, press Measure, and it auto-captures (about{' '}
-          {CUSTOM_MEASURE_GRAMS} g).
+          Set the measurement temperature for each point below — ideally your normal brew
+          temperature.
+        </Trans>
+      </p>
+    </div>
+  );
+}
+
+function ProcedureNotes({ measureGrams, measureSeconds }) {
+  return (
+    <div className='border-base-300 text-base-content/70 mt-5 space-y-2 border-t pt-3 text-sm'>
+      <p>
+        <Trans>
+          The pump runs under pressure control at a ceiling (15 bar default), and the restriction
+          you fit sets where it sits below that.
         </Trans>
       </p>
       <p>
         <Trans>
-          <strong>High point</strong> — raise the pressure with a restriction (a pressurized basket,
-          or throttle the steam wand), then do the same. Here it stops after about 20 seconds to keep
-          the water from cooling while it reads, so it captures less.
+          <strong>Low point</strong> — with an empty group head (empty or naked portafilter), Start
+          pump, let the pressure settle, press Measure, and it auto-captures.
+        </Trans>
+      </p>
+      <p>
+        <Trans>
+          <strong>High point</strong> — raise the pressure with a restriction in the group head. For
+          the most accurate calibration, get as close to your normal brew pressure as the
+          restriction allows. A pressurized basket could be used, potentially with coffee. On a
+          spring-valve machine the steam wand can be used instead.
+        </Trans>
+      </p>
+      <p>
+        <Trans>
+          Each measurement ends at {measureGrams} g or {measureSeconds} seconds, whichever comes
+          first — but never before {CUSTOM_MIN_GRAMS} g. Measurement volume and Measurement time
+          limit are set in Pump Parameters.
         </Trans>
       </p>
       <p>
@@ -192,7 +214,7 @@ function PointConfig({ i, mode, canKeep, stored, temp, onMode, onTemp }) {
         {mode === 'measure' && (
           <label className='ml-auto flex items-center gap-2'>
             <span className='text-base-content/70'>
-              <Trans>Measurement Temp</Trans>
+              <Trans>Measurement Temp (ideally brew temp)</Trans>
             </span>
             <input
               type='number'
@@ -260,8 +282,8 @@ function ReviewSection({ reviewPoint }) {
             </Trans>
           ) : (
             <Trans>
-              The flow was not steady across the window (temperature or pressure not fully settled) —
-              a redo may be more reliable.
+              The flow was not steady across the window (the pressure or the restriction had not
+              fully settled) — a redo may be more reliable.
             </Trans>
           )}
         </p>
@@ -271,7 +293,8 @@ function ReviewSection({ reviewPoint }) {
           {dutyPct < 40 ? (
             <Trans>
               Measured at {dutyPct}% duty cycle — capacity is extrapolated to full duty and the
-              estimate is noisy at low duty. Re-measure with reduced restriction for a reliable point.
+              estimate is noisy at low duty. Re-measure with reduced restriction for a reliable
+              point.
             </Trans>
           ) : (
             <Trans>
@@ -312,6 +335,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
     grams,
     measuring,
     measureTarget,
+    measureWindowMs,
     reviewPoint,
     reviewCanKeepCurrent,
     hasCapture,
@@ -346,7 +370,7 @@ export default function CustomSection({ custom, currentCoeffs }) {
     <div>
       {step === STEP.IDLE && (
         <>
-          <Explanation />
+          <SetupNotes />
           <div className='bg-base-200 rounded-md p-3 text-sm'>
             <div>
               <strong>
@@ -443,8 +467,8 @@ export default function CustomSection({ custom, currentCoeffs }) {
           {step === STEP.PUMPING && !measuring && (
             <p className='text-base-content/70 mt-2 text-sm'>
               <Trans>
-                Pump running. Set your pressure and let it steady, then press Measure to capture the
-                window.
+                Pump running. Let the pressure settle — adjust your restriction if you can — then
+                press Measure.
               </Trans>
             </p>
           )}
@@ -632,6 +656,12 @@ export default function CustomSection({ custom, currentCoeffs }) {
             </PrimaryButton>
           )}
         </div>
+      )}
+      {step === STEP.IDLE && (
+        <ProcedureNotes
+          measureGrams={measureTarget}
+          measureSeconds={Math.round(measureWindowMs / 1000)}
+        />
       )}
     </div>
   );

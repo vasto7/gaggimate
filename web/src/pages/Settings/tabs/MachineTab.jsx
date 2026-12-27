@@ -545,7 +545,13 @@ function TankDistanceField({ id, label, value, error, onChange, onUseCurrent }) 
   );
 }
 
-export function MachineTab({ formData, onChange, setField, profiles = [], pumpModelSnapshot = null }) {
+export function MachineTab({
+  formData,
+  onChange,
+  setField,
+  profiles = [],
+  pumpModelSnapshot = null,
+}) {
   const { t } = useLingui();
   const apiService = useContext(ApiServiceContext);
   const [steamPumpDraft, setSteamPumpDraft] = useState(null);
@@ -812,7 +818,7 @@ export function MachineTab({ formData, onChange, setField, profiles = [], pumpMo
                     label={t`Measurement time limit`}
                     htmlFor='pumpCalMeasureSeconds'
                     unit='s'
-                    helpText={t`How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit keeps the water hotter but collects less; a longer one collects more but lets the temperature drift. The pump also stops at the volume above, whichever comes first.`}
+                    helpText={t`How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit collects less; a longer one collects more but gives the restriction more time to drift, as a coffee puck compacts while it soaks. The pump also stops at the volume above, whichever comes first.`}
                     noMargin
                   >
                     <input

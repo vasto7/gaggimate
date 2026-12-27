@@ -5,10 +5,10 @@
 #include <algorithm>
 #include <display/core/Controller.h>
 #include <display/core/MachineProfileStore.h>
-#include <display/core/PumpCalClear.h>
 #include <display/core/MachineProfiles.h>
 #include <display/core/ProfileImage.h>
 #include <display/core/ProfileManager.h>
+#include <display/core/PumpCalClear.h>
 #include <display/models/profile.h>
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
@@ -548,9 +548,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
             // Capture pre-save pump-flow state BEFORE the setters below run, for the
             // clear-on-coeff-change rule (see PumpCalClear.h).
             const String pumpCalOldCoeffs = settings->getPumpModelCoeffs();
-            const PumpCalPoints pumpCalStored{settings->getPumpCalP1(), settings->getPumpCalF1(),
-                                              settings->getPumpCalP2(), settings->getPumpCalF2(),
-                                              settings->getPumpCalT1(), settings->getPumpCalT2()};
+            const PumpCalPoints pumpCalStored{settings->getPumpCalP1(), settings->getPumpCalF1(), settings->getPumpCalP2(),
+                                              settings->getPumpCalF2(), settings->getPumpCalT1(), settings->getPumpCalT2()};
             const bool pumpCalPointsPosted = request->hasArg("pumpCalP1") || request->hasArg("pumpCalF1") ||
                                              request->hasArg("pumpCalP2") || request->hasArg("pumpCalF2") ||
                                              request->hasArg("pumpCalT1") || request->hasArg("pumpCalT2");

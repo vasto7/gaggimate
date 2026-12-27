@@ -165,11 +165,11 @@ msgid "<0>Brewing:</0> recipes with GbS turned on report each grind here; pressi
 msgstr "<0>Extração:</0> as receitas com GbS ativado informam cada moagem aqui; pressionar o botão giratório em seguida inicia a extração."
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "<0>High point</0> — raise the pressure with a restriction (a pressurized basket, or throttle the steam wand), then do the same. Here it stops after about 20 seconds to keep the water from cooling while it reads, so it captures less."
+msgid "<0>High point</0> — raise the pressure with a restriction in the group head. For the most accurate calibration, get as close to your normal brew pressure as the restriction allows. A pressurized basket could be used, potentially with coffee. On a spring-valve machine the steam wand can be used instead."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, set the pressure, press Measure, and it auto-captures (about {CUSTOM_MEASURE_GRAMS} g)."
+msgid "<0>Low point</0> — with an empty group head (empty or naked portafilter), Start pump, let the pressure settle, press Measure, and it auto-captures."
 msgstr ""
 
 #: src/pages/Settings/PluginCard.jsx
@@ -812,7 +812,7 @@ msgid "By Shots"
 msgstr "Por extrações"
 
 #: src/components/PumpFlowCalibration/ModeSelector.jsx
-msgid "Calibrate at two pressures you pick, instead of 1 and 9 bar."
+msgid "Calibrate at two pressures you can reach and hold, instead of 1 and 9 bar."
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -1355,10 +1355,6 @@ msgstr "Máquina personalizada"
 msgid "Custom pressures"
 msgstr ""
 
-#: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Custom pressures calibrates at two pressures you pick, instead of 1 and 9 bar. The pump runs under pressure control at a ceiling (15 bar default), and the restriction you fit sets where it sits below that."
-msgstr ""
-
 #: src/components/MachineProfileFields.jsx
 msgid "Custom resistance (kΩ)"
 msgstr "Resistência personalizada (kΩ)"
@@ -1805,6 +1801,10 @@ msgstr "ex.: 2,5, média-fina"
 #: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "e.g., Single Origin, Blend"
 msgstr "ex.: origem única, blend"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Each measurement ends at {measureGrams} g or {measureSeconds} seconds, whichever comes first — but never before {CUSTOM_MIN_GRAMS} g. Measurement volume and Measurement time limit are set in Pump Parameters."
+msgstr ""
 
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Ease In"
@@ -2642,7 +2642,7 @@ msgid "Hostname"
 msgstr "Nome do host"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit keeps the water hotter but collects less; a longer one collects more but lets the temperature drift. The pump also stops at the volume above, whichever comes first."
+msgid "How long the pump runs after you press Measure before it stops, at any point (default 20). A slow high-pressure point is usually governed by this: a shorter limit collects less; a longer one collects more but gives the restriction more time to drift, as a coffee puck compacts while it soaks. The pump also stops at the volume above, whichever comes first."
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -3215,7 +3215,7 @@ msgid "Measured flow was not positive — redo this point."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Measurement Temp"
+msgid "Measurement Temp (ideally brew temp)"
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -4502,7 +4502,7 @@ msgid "Pump pressure mode (PRO feature)"
 msgstr "Modo de pressão da bomba (recurso PRO)"
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "Pump running. Set your pressure and let it steady, then press Measure to capture the window."
+msgid "Pump running. Let the pressure settle — adjust your restriction if you can — then press Measure."
 msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
@@ -5238,6 +5238,10 @@ msgstr "Erro do servidor - a API pode não ser compatível com este formato de d
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "Set rating to {value} of 5"
 msgstr "Definir avaliação como {value} de 5"
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "Set the measurement temperature for each point below — ideally your normal brew temperature."
+msgstr ""
 
 #: src/pages/Home/cards/WaterLevelCard.jsx
 msgid "Set the tank distances in Settings → Machine to see the level."
@@ -6277,7 +6281,7 @@ msgid "The firmware version is not known yet"
 msgstr ""
 
 #: src/components/PumpFlowCalibration/CustomSection.jsx
-msgid "The flow was not steady across the window (temperature or pressure not fully settled) — a redo may be more reliable."
+msgid "The flow was not steady across the window (the pressure or the restriction had not fully settled) — a redo may be more reliable."
 msgstr ""
 
 #: src/pages/Home/BrewConfirmModal.jsx
@@ -6357,6 +6361,10 @@ msgstr ""
 
 #: src/utils/pumpFlowCalibration.js
 msgid "The pump run was too short to measure."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/CustomSection.jsx
+msgid "The pump runs under pressure control at a ceiling (15 bar default), and the restriction you fit sets where it sits below that."
 msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
@@ -7288,7 +7296,7 @@ msgid "Your phone needs to be on the same Wi-Fi network as the machine."
 msgstr "Seu celular precisa estar na mesma rede Wi-Fi que a máquina."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
-msgid "Your pressure offset is turned off automatically for the calibration run and restored when it finishes."
+msgid "Your pressure offset is ignored during the calibration run; your saved setting is never changed."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx

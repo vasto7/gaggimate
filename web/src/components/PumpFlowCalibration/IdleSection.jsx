@@ -26,8 +26,8 @@ export default function IdleSection({ currentCoeffs }) {
       </div>
       <p className='text-base-content/60 text-xs'>
         <Trans>
-          Your pressure offset is turned off automatically for the calibration run and restored
-          when it finishes.
+          Your pressure offset is ignored during the calibration run; your saved setting is never
+          changed.
         </Trans>
       </p>
     </div>

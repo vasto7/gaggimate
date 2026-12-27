@@ -112,7 +112,14 @@ export function parseCoeffs(raw) {
 // dropout, no weight, un-fittable window); returns `steady`/`lowSample` flags for soft ones.
 export function analyzeCustomWindow(
   samples,
-  { targetGrams, windowMs, geoModel, minGrams = 40, splitHalfTol = 0.06, pressureTrendTol = 0.04 } = {},
+  {
+    targetGrams,
+    windowMs,
+    geoModel,
+    minGrams = 40,
+    splitHalfTol = 0.06,
+    pressureTrendTol = 0.04,
+  } = {},
 ) {
   if (!Array.isArray(samples) || samples.length < 2) {
     throw new Error(t`The shot log has too few samples to measure.`);
@@ -136,19 +143,24 @@ export function analyzeCustomWindow(
   if (timeStart < 0) timeStart = 0;
   const startIdx = Math.max(gramsStart, timeStart);
   const win = pumping.slice(startIdx);
-  if (win.length < 2) throw new Error(t`Measurement window too short — let more water through before stopping.`);
+  if (win.length < 2)
+    throw new Error(t`Measurement window too short — let more water through before stopping.`);
 
   // The scale must have been connected for the whole window; a mid-run dropout freezes the weight
   // and would otherwise read as a plausible (but wrong) low flow.
   if (!win.every(s => s.systemInfo?.activeScaleConnected)) {
-    throw new Error(t`The scale disconnected during the measurement — reconnect it and redo this point.`);
+    throw new Error(
+      t`The scale disconnected during the measurement — reconnect it and redo this point.`,
+    );
   }
 
   const t0 = win[0].t;
   const grams = win[win.length - 1].v - win[0].v;
   const seconds = (win[win.length - 1].t - win[0].t) / 1000;
   if (!(grams > 0) || !(seconds > 0)) {
-    throw new Error(t`The scale saw no weight increase in the window — is a scale under the outlet?`);
+    throw new Error(
+      t`The scale saw no weight increase in the window — is a scale under the outlet?`,
+    );
   }
 
   // Least-squares slope of weight vs time over the window (seconds vs grams).
@@ -207,7 +219,9 @@ export function analyzeCustomWindow(
   const fa = lsFlow(win.slice(0, mid + 1));
   const fb = lsFlow(win.slice(mid));
   const splitHalfDelta =
-    Number.isFinite(fa) && Number.isFinite(fb) && scaleFlow > 0 ? Math.abs(fa - fb) / scaleFlow : Infinity;
+    Number.isFinite(fa) && Number.isFinite(fb) && scaleFlow > 0
+      ? Math.abs(fa - fb) / scaleFlow
+      : Infinity;
   // Pressure trend is a loose coordinate guard, not the gate. Relative to mean pressure (a flat bar
   // tolerance is over-tight at the low point). The least-squares slope is jitter-robust on its own.
   const pressureSlope = (n * qxy - sx * qy) / denom; // bar/s
@@ -217,7 +231,8 @@ export function analyzeCustomWindow(
   // Duty is NOT a gate: a throttled point is a valid, model-free capacity measurement (the correction
   // below is capacity = scaleFlow / duty, and duty = fl/geo is the commanded PWM, coefficients cancel).
   // Its lower precision is surfaced in the UI from dutyRatio as an advisory, never rejected here.
-  const steady = splitHalfDelta <= splitHalfTol && pressureDriftFrac <= pressureTrendTol && !lowSample;
+  const steady =
+    splitHalfDelta <= splitHalfTol && pressureDriftFrac <= pressureTrendTol && !lowSample;
 
   // Factor safety net: at a saturated (100%-duty) point the firmware's flow estimate tracks the old
   // model, so geo/fl ≈ 1 and capacity = raw scale flow; a throttled point (fl < model) corrects up.

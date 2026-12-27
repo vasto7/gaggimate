@@ -50,7 +50,7 @@ inline bool shouldClearPumpCalPoints(bool coeffsChanged, bool pointsPosted, cons
     if (!coeffsChanged)
         return false; // coefficients untouched -> nothing to invalidate
     if (!pointsPosted)
-        return true; // guided run posts only coefficients -> clear
+        return true;                           // guided run posts only coefficients -> clear
     return pumpCalPointsEqual(stored, posted); // hand edit (points unchanged) -> clear; cal run (changed) -> keep
 }
 
