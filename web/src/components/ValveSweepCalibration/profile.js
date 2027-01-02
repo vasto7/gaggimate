@@ -25,7 +25,23 @@ export function valveSweepProfile(tempC, pressureBar) {
       {
         name: 'Running',
         phase: 'brew',
-        valve: 0,
+        // Group valve OPEN (1). This was valve: 0, inherited from customCalProfile, which in turn
+        // inherited it from the guided wand-based profile — and 0c90340 found what that costs: the
+        // thermal feedforward in Heater.cpp loopPid is gated on valveStatus != 0, so valve: 0
+        // silently disables it and the boiler droops under flow. The sweep brews through an open
+        // group exactly as the custom cal does, so it had the same defect.
+        //
+        // The measured curve barely cares — volumetric flow through the valve is temperature-
+        // independent to 0.1 % across 65 C, and the mass-flow reading moves only with water density,
+        // ~0.05 %/C (see shot-185-reanalysis-settling-and-temperature.md §6). A 4 C droop is ~0.2 %
+        // in g/s, well under the 5.5 % run-to-run scatter.
+        //
+        // What it does cost is the run. Every step gates on the boiler being within
+        // SWEEP_TEMP_TOLERANCE_C of target, and a sweep is up to thirteen steps, so droop that the
+        // feedforward would have prevented is paid back as waiting between steps — and it leaves
+        // each point sitting at a different temperature for no reason, which is the thing that
+        // makes the recorded per-point temps worth having in the first place.
+        valve: 1,
         duration: SWEEP_PHASE_DURATION_S,
         temperature: tempC,
         transition: { type: 'instant', duration: 0, adaptive: true },
